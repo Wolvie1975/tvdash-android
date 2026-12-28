@@ -94,6 +94,10 @@ fun TestMenu(close: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Action("Close", close)
         Label("${Build.MODEL} · Android ${Build.VERSION.RELEASE} · ${BuildConfig.BUILD_TYPE}")
+        val state by DisplayWatcher.state.collectAsStateWithLifecycle()
+        val tv = state as? TvState.Connected
+        Label("TV: ${tv ?: "disconnected"}")
+        if (tv != null) Action("Reopen TV screen") { openTv(context, tv.displayId) }
         Label("player created: ${EventLog.creations}")
         Action("Copy event log") {
             context.getSystemService(ClipboardManager::class.java)
@@ -108,7 +112,14 @@ fun TestMenu(close: () -> Unit) {
 class PhoneActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DisplayWatcher.start(this)
         setContent {
+            val state by DisplayWatcher.state.collectAsStateWithLifecycle()
+            val tv = state as? TvState.Connected
+            LaunchedEffect(tv?.displayId) {
+                window.decorView.keepScreenOn = tv != null
+                if (tv != null) openTv(this@PhoneActivity, tv.displayId)
+            }
             var menu by remember { mutableStateOf(false) }
             Column(
                 Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding(),
@@ -119,15 +130,27 @@ class PhoneActivity : ComponentActivity() {
                         TestMenu { menu = false }
                     } else {
                         Action("Test menu") { menu = true }
-                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            Video(player, Modifier.aspectRatio(16f / 9))
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Action(if (player.playWhenReady) "Pause" else "Resume") {
-                                if (player.playWhenReady) player.pause() else player.play()
+                        if (tv != null) {
+                            val now = java.time.LocalTime.now()
+                            val left = (player.duration - player.currentPosition).coerceAtLeast(0)
+                            val format = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                                Label(now.format(format), 56)
+                                Label("${(left + 59999) / 60000} minutes left", 32)
+                                Label("Ends at ${now.plusSeconds(left / 1000).format(format)}", 32)
+                                Label("Counter $tick", 24)
                             }
-                            Spacer(Modifier.width(16.dp))
-                            Label(position(player))
+                        } else {
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                Video(player, Modifier.aspectRatio(16f / 9))
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Action(if (player.playWhenReady) "Pause" else "Resume") {
+                                    if (player.playWhenReady) player.pause() else player.play()
+                                }
+                                Spacer(Modifier.width(16.dp))
+                                Label(position(player))
+                            }
                         }
                     }
                 }
