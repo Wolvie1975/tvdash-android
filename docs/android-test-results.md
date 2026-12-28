@@ -10,3 +10,9 @@
 ## Step 4 release · Desktop
 
 With HDMI connected, the app reported `fullscreen granted`, a 1920 × 1080 window at 60 Hz, one player and a first frame on display 2 at 0 ms. Visual confirmation and unplug/reconnect testing remain open.
+
+Jason resumed on the phone after unplugging. Exact position continuity was uncertain. On reconnect the TV window disappeared. The original process (5149) and phone activity remained active with one player paused at 11,469 ms and no media error. Android assigned display 4. ActivityTaskManager recorded BAL_BLOCK, result 102, for TvActivity at 14:58:45 and again at 15:00:28 after Reopen TV screen. The activity approach failed this reconnect.
+
+## Presentation comparison · Desktop
+
+The updated release reported no activity on display 4 after the launch request. Selecting Presentation in the test menu and reopening the TV screen reported a first frame at 0 ms, 1920 × 1080 at 60 Hz and a 1920 × 1080 window. The media session was paused without error. This check used an already connected TV. Reconnect and input testing remain open.

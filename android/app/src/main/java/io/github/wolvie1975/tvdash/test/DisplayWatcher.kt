@@ -43,7 +43,7 @@ object DisplayWatcher : DisplayManager.DisplayListener {
         val info = displays.firstOrNull { it.displayId == id }?.let(::describe)
         val old = known.remove(id)
         if (info != null) known[id] = info
-        EventLog.record("$event ${info ?: old ?: id}")
+        if (old != info || event != "changed") EventLog.record("$event ${info ?: old ?: id}")
         val tv = displays.firstOrNull { it.displayId != Display.DEFAULT_DISPLAY }
         val target = tv?.displayId ?: Display.DEFAULT_DISPLAY
         if (outputId != target) beforeSwitch?.invoke(outputId, target)

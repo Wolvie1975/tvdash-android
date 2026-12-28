@@ -87,38 +87,87 @@ fun position(player: MediaController): String {
 }
 
 @Composable
-fun TestMenu(close: () -> Unit) {
+fun TestMenu(presentation: Boolean, select: (Boolean) -> Unit, reopen: () -> Unit, close: () -> Unit) {
     BackHandler(onBack = close)
     val context = LocalContext.current
     val lines by EventLog.lines.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Action("Close", close)
         Label("${Build.MODEL} · Android ${Build.VERSION.RELEASE} · ${BuildConfig.BUILD_TYPE}")
         val state by DisplayWatcher.state.collectAsStateWithLifecycle()
         val tv = state as? TvState.Connected
         Label("TV: ${tv ?: "disconnected"}")
-        if (tv != null) Action("Reopen TV screen") { openTv(context, tv.displayId) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Action("TV method: " + if (presentation) "Presentation" else "Activity") {
+                select(!presentation)
+            }
+            if (tv != null) Action("Reopen TV screen", reopen)
+        }
         Label("player created: ${EventLog.creations}")
         Action("Copy event log") {
             context.getSystemService(ClipboardManager::class.java)
                 ?.setPrimaryClip(ClipData.newPlainText("tvtest", lines.joinToString("\n")))
         }
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+        Column {
             lines.asReversed().forEach { Label(it, 14) }
         }
     }
 }
 
 class PhoneActivity : ComponentActivity() {
+    private var presentation: TvPresentation? = null
+    private var usePresentation by mutableStateOf(false)
+    private var launchIssue by mutableStateOf<String?>(null)
+
+    private fun dismissPresentation() {
+        presentation?.dismiss()
+        presentation = null
+    }
+
+    private suspend fun showTv(id: Int?, reopen: Boolean) {
+        launchIssue = null
+        dismissPresentation()
+        if (reopen || usePresentation) TvActivity.active?.finish()
+        if (id == null) return
+        // Allow desktop setup and any previous window teardown to finish.
+        delay(700)
+        if (id != DisplayWatcher.outputId || isFinishing || isDestroyed) return
+        if (usePresentation) {
+            val tv = getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(id) ?: return
+            try {
+                presentation = TvPresentation(this, tv).also { it.show() }
+            } catch (error: RuntimeException) {
+                EventLog.record("Presentation failed: $error")
+                launchIssue = "Presentation failed. See Test menu."
+            }
+        } else {
+            openTv(this, id)
+            // Android can reject a launch without throwing from startActivity.
+            delay(2500)
+            if (TvActivity.active?.display?.displayId != id) {
+                EventLog.record("No TV activity appeared on display $id")
+                launchIssue = "TV did not open. Try Presentation in Test menu."
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        dismissPresentation()
+        super.onDestroy()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val prefs = getPreferences(MODE_PRIVATE)
+        usePresentation = prefs.getBoolean("presentation", false)
         DisplayWatcher.start(this)
         setContent {
             val state by DisplayWatcher.state.collectAsStateWithLifecycle()
             val tv = state as? TvState.Connected
-            LaunchedEffect(tv?.displayId) {
+            var reopen by remember { mutableIntStateOf(0) }
+            LaunchedEffect(tv?.displayId, reopen) {
                 window.decorView.keepScreenOn = tv != null
-                if (tv != null) openTv(this@PhoneActivity, tv.displayId)
+                showTv(tv?.displayId, reopen > 0)
             }
             var menu by remember { mutableStateOf(false) }
             Column(
@@ -127,10 +176,17 @@ class PhoneActivity : ComponentActivity() {
             ) {
                 Playback { player, tick ->
                     if (menu) {
-                        TestMenu { menu = false }
+                        TestMenu(usePresentation, { selected ->
+                            usePresentation = selected
+                            prefs.edit().putBoolean("presentation", selected).apply()
+                        }, {
+                            reopen++
+                            menu = false
+                        }) { menu = false }
                     } else {
                         Action("Test menu") { menu = true }
                         if (tv != null) {
+                            launchIssue?.let { Label(it, 16) }
                             val now = java.time.LocalTime.now()
                             val left = (player.duration - player.currentPosition).coerceAtLeast(0)
                             val format = java.time.format.DateTimeFormatter.ofPattern("HH:mm")

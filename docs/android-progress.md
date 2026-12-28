@@ -20,7 +20,8 @@ Wireless ADB was verified by reading the Pixel 11 model over Wi-Fi. Phase 0 is c
 - [x] Observe a separate TV activity and phone information screen.
 - [x] Jason confirmed the phone counter advances while the TV shows the paused test pattern.
 - [x] Jason confirmed moving video, TV audio and continued counter updates during playback after launching with HDMI connected.
-- [ ] Step 4. Check fullscreen, unplug during playback and reconnect after resuming on the phone. Repeat five times and check the player count.
+- [ ] Step 4. Retest unplug and reconnect with Presentation. Compare positions and verify the player count across five cycles.
+- [x] Added the Presentation option early because Android blocked Activity launches on reconnect. The Pixel has Presentation selected. See [test observations](android-test-results.md).
 - [ ] Run the full ten-minute playback test.
 
 The wireless launch logged the built-in display, `player created 1` and `video 1920x1080`.
