@@ -58,7 +58,7 @@ The Android app has its own repo, so `crates/mobile` never joins desktop builds.
 - Some phones start a **desktop session** on the external screen instead of mirroring. How `Presentation` behaves there is the biggest unknown, so test it first. The fallback is a second activity launched on that display.
 - The phone's USB-C port must support video output. Android Authority reports that Pixel 8 and newer do desktop mode over USB-C, and the Pixel 11 was confirmed on a monitor on 2026-12-23.
 - On connecting, Pixels ask whether to mirror or start a desktop session (changeable in Settings > External Displays). Test `Presentation` with both choices.
-- Scale the layout to the external screen's size and test at 1080p and 4K.
+- Design at 1920 × 1080 and scale it up. Send 4K to the TV when it's available, else 1080p. Details are in section 4 of the [build spec](android/android-build-spec.md).
 - Keyboard and gamepad support on the external screen can follow later.
 
 ### Streaming sites

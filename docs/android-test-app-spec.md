@@ -49,7 +49,7 @@ Commit the Gradle wrapper. Add to the root `.gitignore`:
 /android/build/
 /android/app/build/
 /android/local.properties
-/android/app/src/main/res/raw/test_video.mp4
+/android/app/src/main/res/raw/test_video*.mp4
 ```
 
 ### 1.2 Libraries
@@ -71,7 +71,7 @@ ffmpeg -f lavfi -i testsrc2=size=1920x1080:rate=30 \
   -c:a aac -b:a 96k android/app/src/main/res/raw/test_video.mp4
 ```
 
-Five minutes, about 80 MB, with a running time code in the picture, so a restart or a lost position is easy to see. If `libx264` is missing on Fedora, use `-c:v libopenh264 -b:v 2M` in place of `-c:v libx264 -preset veryfast -crf 30`.
+Five minutes, about 80 MB, with a running time code in the picture, so a restart or a lost position is easy to see. For test 3c, make a second one: the same command with `size=3840x2160`, `-t 60` and the name `test_video_4k.mp4`. Loop it, and add a **Test video** choice (1080p or 4K) to the test menu. If `libx264` is missing on Fedora, use `-c:v libopenh264 -b:v 2M` in place of `-c:v libx264 -preset veryfast -crf 30`.
 
 ---
 
@@ -124,6 +124,10 @@ fun openTv(context: Context, displayId: Int) {
 | `configChanges` | `density\|fontScale\|keyboard\|keyboardHidden\|navigation\|orientation\|screenLayout\|screenSize\|smallestScreenSize\|touchscreen\|uiMode` | A display change shouldn't rebuild the screen |
 
 Hide the system bars with `WindowInsetsControllerCompat`. In desktop mode, check whether it really fills the TV or stays in a window with a title bar, and log its size.
+
+**Use 4K output when it's available.** Look in `Display.getSupportedModes()` for 3840 × 2160 at about 60 Hz (59.94 counts), else use 1920 × 1080 at about 60 Hz. Don't pick 4K at 30 Hz. If neither is there, keep the current mode. Set the choice as the window's `preferredDisplayModeId`, and do the same for `TvPresentation`'s window. Log every supported mode, the one requested, the one in use a few seconds later, and the window's size in pixels. Android may ignore the request.
+
+Show the video in a `SurfaceView`, not a `TextureView`, so it can use the TV's full resolution. Log the video's size too.
 
 ### 2.3 When the TV goes away
 
@@ -227,6 +231,8 @@ Jason runs these on the **release** build and fills in the results. Do the whole
 | 1 | Connect the TV with the app open | The TV shows the video screen and the phone shows the information display | | |
 | 2 | Play for 10 minutes | Smooth on the TV. The phone's counter never stops | | |
 | 3 | Size | The video fills the whole TV, with no title bar or borders | | |
+| 3b | Output resolution | The log shows 4K at about 60 Hz in use if the TV's list has it, else 1080p. Note the modes in the list and what the TV's own info screen says | | |
+| 3c | 4K video, only if 3b shows 4K | Play the 4K test video (1.3) for 10 minutes. It's smooth, fine detail is sharper than in the 1080p one, and the phone doesn't get too hot | | |
 | 4 | Keyboard | Every key in section 3 works on the TV, and nothing happens on the phone | | |
 | 5 | Mouse | It moves and clicks on the TV. Clicking there doesn't change the phone | | |
 | 6 | Tap the phone, then use the keyboard | Keys still go to the TV, or one click on the TV brings them back. Note which | | |
@@ -301,6 +307,9 @@ Use **wireless** debugging: the TV adapter takes the USB-C port. Close other tvd
 | Result | What it means for v2 |
 |---|---|
 | Tests 1 to 9 pass with Activity, in either mode | Build v2 on `TvActivity`. Record which TV setting it needs |
+| 4K at 60 Hz is in use and test 3c passes | Use 4K output, as in section 4 of the build spec |
+| 4K at 60 Hz isn't in the list, or test 3c fails | Try another adapter or cable that supports 4K at 60 Hz. Otherwise use 1080p output |
+| Android ignores the requested mode (test 3b) | Jason chooses the resolution in Android's display settings. The layout scales to whatever is in use |
 | Only Presentation passes | Use Presentation. Check tests 4 to 6 carefully, since v2 depends on the keyboard and mouse |
 | It works in only one TV setting | Fine. First-run setup tells you which one to choose |
 | The keyboard keeps going to the phone | Stop and rethink the controls before designing more of the TV side |

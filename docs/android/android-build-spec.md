@@ -208,7 +208,16 @@ Streaming apps use their own players. tvdash only opens them.
 
 Every section is a window. Zoom out to see all seven, pick one and it grows. It's v1's Windows dashboard, drawn in Compose, for a keyboard and mouse.
 
-Draw in a 1920 × 1080 space and scale to the TV. Test at 1080p first, then 4K.
+**Design at 1920 × 1080. Send 4K to the TV when it's available, else 1080p.** There is one layout, not a separate one for 4K.
+
+- Every TV size in this spec is a pixel on a 1920 × 1080 screen.
+- **Choosing the output:** look in `Display.getSupportedModes()` for the TV. Use 3840 × 2160 at about 60 Hz (59.94 counts) if it's there, else 1920 × 1080 at about 60 Hz. Don't pick 4K at 30 Hz, because menus and the zoom would stutter. If neither is there, keep Android's current mode.
+- If that mode isn't already in use, set it as the `TvActivity` window's `preferredDisplayModeId`. Android may ignore the request, so log the mode actually in use. If the app can't change it, Jason chooses it in Android's display settings.
+- **Menus:** scale the layout evenly to the window, `min(width / 1920, height / 1080)`: 1× at 1080p, 2× at 4K. Use the window's size in pixels, not Android's density, or everything comes out the wrong size. This also works if Android gives the app a 1080p window on a 4K output.
+- **Video:** give it its own `SurfaceView`, not a `TextureView`, sized to fill the window. Only a `SurfaceView` can show video at the TV's full resolution when the window is smaller. Draw the player's controls over it.
+- Don't change the mode when a video starts or stops. The screen can go black during a switch.
+- Load pictures at the size they are drawn on the TV, so posters are sharp at 4K.
+- Test both 4K and 1080p. The layout must be the same in both.
 
 ### 4.1 Colors, type and shape
 
@@ -290,7 +299,7 @@ Places in section 5 are inside the page area: 0, 0 is its top left corner.
 - **The other windows are saved pictures**, one per section, 1680 × 900. Take one with a Compose `GraphicsLayer` 500 ms after the page stopped changing, never on the key press itself. Shrink and save it on another thread, in the cache folder. No picture yet: `window` with the section's icon and name.
 - Keep them only in the cache folder. They cover the page area, not the nav, so no name from 9.4 ends up in one.
 
-> **Try the zoom first.** Two pages, one saved picture, on the TV at 1080p and 4K. If it isn't smooth, stop and tell Jason before building the pages.
+> **Try the zoom first.** Two pages, one saved picture, on the TV at 4K if it's available, and at 1080p. If it isn't smooth, stop and tell Jason before building the pages.
 
 ### 4.6 Back and arrows
 
@@ -886,7 +895,7 @@ These have no picture. Build a plain version in the page's own style, and show i
 
 ## 11. Quality
 
-- Smooth: no dropped frames you can see in the sweep or in lists, on the TV at 1080p.
+- Smooth: no dropped frames you can see in the zoom or in lists, on the TV at the output it uses (section 4).
 - Load images at the size shown, on a background thread. Never hold every poster in memory.
 - Compose previews for each screen with sample data, so a design can be checked without a TV.
 - Unit tests for the plain logic: up next, watch button choice, letters and sorting, time text, which movies the fan shows, which games are large, `TvState` changes. For Rust, tests in `crates/mobile`.

@@ -15,6 +15,9 @@
 - Give the user the Gradle and `adb` commands too. Run one build at a time.
 - For Android builds, run `source scripts/android-env.sh` first. It affects only that terminal.
 
+## TV screen design
+- **Design the TV screens at 1920 × 1080, and send 4K to the TV when it's available** at 60 Hz, else 1080p. Scale the one layout up; don't make a separate 4K one. Video goes in a full-resolution `SurfaceView`. Details are in section 4 of the build spec.
+
 ## Testing on the phone and TV
 - You can't see the phone or the TV. Never report something as working on them; ask the user to check.
 - Stop after each milestone in the build spec so the user can test it.
