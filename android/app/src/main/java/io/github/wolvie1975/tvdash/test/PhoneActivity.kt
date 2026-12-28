@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
+import android.view.Display
 import android.view.SurfaceView
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -18,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -92,7 +94,13 @@ fun position(player: MediaController): String {
 }
 
 @Composable
-fun TestMenu(presentation: Boolean, select: (Boolean) -> Unit, reopen: () -> Unit, close: () -> Unit) {
+fun TestMenu(
+    presentation: Boolean,
+    select: (Boolean) -> Unit,
+    reopen: () -> Unit,
+    openOtherApps: () -> Unit,
+    close: () -> Unit
+) {
     BackHandler(onBack = close)
     val context = LocalContext.current
     val lines by EventLog.lines.collectAsStateWithLifecycle()
@@ -108,6 +116,7 @@ fun TestMenu(presentation: Boolean, select: (Boolean) -> Unit, reopen: () -> Uni
             }
             if (tv != null) Action("Reopen TV screen", reopen)
         }
+        Action("Other apps", openOtherApps)
         Label("player created: ${EventLog.creations}")
         Action("Copy event log") {
             context.getSystemService(ClipboardManager::class.java)
@@ -221,29 +230,51 @@ class PhoneActivity : ComponentActivity() {
         setContent {
             val state by DisplayWatcher.state.collectAsStateWithLifecycle()
             val tv = state as? TvState.Connected
-            LaunchedEffect(tv?.displayId, reopen) {
+            var otherAppDisplay by rememberSaveable { mutableStateOf<Int?>(null) }
+            LaunchedEffect(tv?.displayId, reopen, otherAppDisplay) {
                 window.decorView.keepScreenOn = tv != null
+                if (otherAppDisplay != null && otherAppDisplay == tv?.displayId) {
+                    dismissPresentation()
+                    TvActivity.active?.finish()
+                    return@LaunchedEffect
+                }
+                if (otherAppDisplay != null) {
+                    otherAppDisplay = null
+                    return@LaunchedEffect
+                }
                 showTv(tv?.displayId, reopen > 0)
             }
-            var menu by remember { mutableStateOf(false) }
+            var menu by rememberSaveable { mutableStateOf(false) }
+            var otherApps by rememberSaveable { mutableStateOf(false) }
             Column(
                 Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Playback { player, tick ->
-                    if (menu) {
+                    if (otherApps) {
+                        OtherAppsScreen(tv?.displayId, onTvLaunchRequested = { displayId ->
+                            player.pause()
+                            otherAppDisplay = displayId
+                        }, back = { otherApps = false })
+                    } else if (menu) {
                         TestMenu(usePresentation, { selected ->
                             usePresentation = selected
                             prefs.edit().putBoolean("presentation", selected).apply()
                         }, {
+                            otherAppDisplay = null
                             reopen++
                             menu = false
-                        }) { menu = false }
+                        }, openOtherApps = { otherApps = true }) { menu = false }
                     } else {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Action("Test menu") { menu = true }
-                            if (tv != null && needsFocus) {
-                                Action("Show on TV") { if (presentation == null) reopen++ }
+                            if (tv != null && (needsFocus || otherAppDisplay == tv.displayId)) {
+                                Action("Show on TV") {
+                                    if (presentation == null || otherAppDisplay != null) {
+                                        otherAppDisplay = null
+                                        reopen++
+                                    }
+                                }
                             }
                         }
                         if (tv != null) {
@@ -259,7 +290,7 @@ class PhoneActivity : ComponentActivity() {
                             }
                         } else {
                             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                Video(android.view.Display.DEFAULT_DISPLAY, Modifier.aspectRatio(16f / 9))
+                                Video(Display.DEFAULT_DISPLAY, Modifier.aspectRatio(16f / 9))
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Action(if (player.playWhenReady) "Pause" else "Resume") {
