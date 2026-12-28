@@ -2,6 +2,7 @@ package io.github.wolvie1975.tvdash.test
 
 import android.content.res.Configuration
 import android.os.Bundle
+import android.os.OutcomeReceiver
 import android.view.Display
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -58,7 +59,7 @@ class TvActivity : ComponentActivity() {
             BackHandler { }
             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                 Playback { player, tick ->
-                    Video(player, Modifier.aspectRatio(16f / 9))
+                    Video(tv.displayId, Modifier.aspectRatio(16f / 9))
                     Row(Modifier.align(Alignment.BottomCenter).padding(24.dp).background(Color.Black),
                         verticalAlignment = Alignment.CenterVertically) {
                         Action("−10 s") { player.seekTo((player.currentPosition - 10000).coerceAtLeast(0)) }
@@ -71,6 +72,27 @@ class TvActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private var fullscreenRequested = false
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus || isFinishing || onPhone()) return
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.hide(WindowInsetsCompat.Type.systemBars())
+        if (!isInMultiWindowMode || fullscreenRequested) return
+        fullscreenRequested = true
+        requestFullscreenMode(FULLSCREEN_MODE_REQUEST_ENTER, object : OutcomeReceiver<Void, Throwable> {
+            override fun onResult(result: Void?) {
+                EventLog.record("fullscreen granted")
+                bars.hide(WindowInsetsCompat.Type.systemBars())
+            }
+
+            override fun onError(error: Throwable) {
+                EventLog.record("fullscreen declined: $error")
+            }
+        })
     }
 
     override fun onResume() {

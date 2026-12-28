@@ -32,6 +32,12 @@ object DisplayWatcher : DisplayManager.DisplayListener {
         manager.displays.forEach { onDisplayAdded(it.displayId) }
     }
 
+    // Called on the main thread before either activity can react to the new display.
+    var beforeSwitch: ((Int, Int) -> Unit)? = null
+
+    val outputId: Int
+        get() = (current.value as? TvState.Connected)?.displayId ?: Display.DEFAULT_DISPLAY
+
     private fun refresh(id: Int, event: String) {
         val displays = manager.displays
         val info = displays.firstOrNull { it.displayId == id }?.let(::describe)
@@ -39,6 +45,8 @@ object DisplayWatcher : DisplayManager.DisplayListener {
         if (info != null) known[id] = info
         EventLog.record("$event ${info ?: old ?: id}")
         val tv = displays.firstOrNull { it.displayId != Display.DEFAULT_DISPLAY }
+        val target = tv?.displayId ?: Display.DEFAULT_DISPLAY
+        if (outputId != target) beforeSwitch?.invoke(outputId, target)
         current.value = if (tv == null) TvState.None else {
             TvState.Connected(tv.displayId, tv.mode.physicalWidth, tv.mode.physicalHeight)
         }

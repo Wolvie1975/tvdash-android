@@ -73,11 +73,11 @@ fun Playback(content: @Composable (MediaController, Long) -> Unit) {
 }
 
 @Composable
-fun Video(player: MediaController, modifier: Modifier) {
+fun Video(displayId: Int, modifier: Modifier) {
     AndroidView(
-        factory = { context -> SurfaceView(context).also { player.setVideoSurfaceView(it) } },
+        factory = { context -> SurfaceView(context).also { PlaybackService.attach(it, displayId) } },
         modifier = modifier,
-        onRelease = { player.clearVideoSurfaceView(it) }
+        onRelease = { PlaybackService.detach(it) }
     )
 }
 
@@ -142,7 +142,7 @@ class PhoneActivity : ComponentActivity() {
                             }
                         } else {
                             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                Video(player, Modifier.aspectRatio(16f / 9))
+                                Video(android.view.Display.DEFAULT_DISPLAY, Modifier.aspectRatio(16f / 9))
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Action(if (player.playWhenReady) "Pause" else "Resume") {

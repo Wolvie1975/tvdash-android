@@ -1,16 +1,50 @@
 # Android development progress
 
-Updated 2026-12-27, when this project moved out of the `tvdash` repo. Commits named below are in that repo. See the [build spec](android/android-build-spec.md)
+Updated 2026-12-28. The project moved out of the `tvdash` repo on 2026-12-27. Earlier commits named below are in that repo. See the [build spec](android/android-build-spec.md)
 and [external-display test plan](android-test-app-spec.md).
 
 ## Resume here
 
-**Phase 0 is waiting on Pixel pairing.** All 15 host checks passed. Skip the installation
-steps on this machine and go straight to [Verify the phone](#verify-the-phone).
-ADB found no authorized device, so the phone's API level and ABI remain unverified.
-The smoke APK has not run on the phone. The external-display test app has not been started.
+**Phase 0** — On 2026-12-28, all 15 host checks and three device checks passed over USB.
+The rebuilt smoke APK installed and launched on the Pixel 11. A screen capture confirmed
+`Rust returned 42` in large white text on black. The verified APK is at
+`~/Android/smoke.gvTSnjON/build/outputs/apk/debug/smoke-debug.apk`.
 
-After the phone check passes, record the result below and start the external-display test app.
+Wireless ADB was verified by reading the Pixel 11 model over Wi-Fi. Phase 0 is complete.
+
+## External display test app
+
+- [x] Step 1. Build and install the separate `tvdash test` project over Wi-Fi.
+- [x] Step 2. Build the phone player with one Media3 playback service.
+- [x] Step 3. Build, install and launch the release APK with display detection and TvActivity.
+- [x] Observe a separate TV activity and phone information screen.
+- [x] Jason confirmed the phone counter advances while the TV shows the paused test pattern.
+- [x] Jason confirmed moving video, TV audio and continued counter updates during playback after launching with HDMI connected.
+- [ ] Step 4. Check fullscreen, unplug during playback and reconnect after resuming on the phone. Repeat five times and check the player count.
+- [ ] Run the full ten-minute playback test.
+
+The wireless launch logged the built-in display, `player created 1` and `video 1920x1080`.
+
+On December 28 the Vizio V4K55C-0801 appeared as display 2 at 1920×1080, 60 Hz.
+Android listed no 3840×2160 mode. The photo shows desktop window decorations
+and separate phone information. The TV window measured 1382×777.
+Connecting with the app already open left a black picture at 00:00 with a
+MediaCodecVideoRenderer error. Restarting the test app with HDMI connected
+produced a paused color pattern and no session error. The cause of the first
+failure is still unknown. Retest hot-plug in step 4.
+
+From the repository root, regenerate the untracked video only if missing.
+
+```bash
+source scripts/android-env.sh
+test -f android/app/src/main/res/raw/test_video.mp4 || bash android/video.sh
+cd android
+./gradlew assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
+adb shell am start -n io.github.wolvie1975.tvdash.test/.PhoneActivity
+adb logcat -s tvtest
+```
+
 The TV display mode, keyboard focus and unplug behavior still need hardware testing.
 
 ### Session notes for 2026-12-26
@@ -19,7 +53,7 @@ The TV display mode, keyboard focus and unplug behavior still need hardware test
   and removed the duplicate Cargo `[build]` section, retaining `jobs = 1`.
 - Both smoke builds passed (2 min 42 s and 37 s). Gradle reported deprecations for a future
   major upgrade. The current build uses Gradle 9.9.4.
-- Latest local APK is `~/Android/smoke.bQ5tIB9e/build/outputs/apk/debug/smoke-debug.apk`.
+- Original APK was `~/Android/smoke.bQ5tIB9e/build/outputs/apk/debug/smoke-debug.apk`.
   Build logs are `~/Android/smoke-build.log` and `~/Android/smoke-recheck.log`.
 
 ## Phase 0 — Environment setup and validation
@@ -35,7 +69,10 @@ only after the host check, smoke build and phone check all pass.
 - [x] SDK platform 37.0, build tools 37.0.0, NDK 30.0.16248370 and platform tools 37.0.3 including ADB.
 - [x] All 15 host checks passed, including a short FFmpeg H.264 and AAC encode.
 - [x] The Compose + Rust debug APK built successfully. The signature and `lib/arm64-v8a/libsmoke.so` were verified.
-- [ ] Pair the Pixel over wireless ADB and verify API 37 and ARM64. No authorized device was available at the last check.
+- [x] Verify authorized USB ADB, API 37 and ARM64 on the Pixel 11.
+- [x] Install and launch the smoke APK on the Pixel.
+- [x] Confirm that Compose displays `Rust returned 42`.
+- [x] Verify wireless ADB on the Pixel for TV testing.
 
 ### Prepare the host
 
