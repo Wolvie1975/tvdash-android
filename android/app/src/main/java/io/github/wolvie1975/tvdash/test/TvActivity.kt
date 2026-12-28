@@ -8,24 +8,24 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import android.os.Bundle
 import android.os.OutcomeReceiver
 import android.view.Display
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.abs
 
 class TvActivity : ComponentActivity() {
+    private val controls = TvControls()
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        controls.key(event, display?.displayId) || super.dispatchKeyEvent(event)
+
     private fun onPhone(): Boolean {
         if (display?.displayId != Display.DEFAULT_DISPLAY && display != null) return false
         EventLog.record("TV activity on phone or missing display, closing")
@@ -45,8 +45,8 @@ class TvActivity : ComponentActivity() {
             LaunchedEffect(state) {
                 if ((state as? TvState.Connected)?.displayId != display?.displayId) finish()
             }
-            BackHandler { }
-            TvScreen(tv.displayId)
+            BackHandler { controls.hide() }
+            TvScreen(tv.displayId, controls)
         }
     }
 
@@ -113,32 +113,22 @@ private fun configureTv(window: android.view.Window, tv: Display) {
     }, 3000)
 }
 
-@androidx.compose.runtime.Composable
-private fun TvScreen(displayId: Int) {
-    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-        Playback { player, tick ->
-            Video(displayId, Modifier.aspectRatio(16f / 9))
-            Row(Modifier.align(Alignment.BottomCenter).padding(24.dp).background(Color.Black),
-                verticalAlignment = Alignment.CenterVertically) {
-                Action("−10 s") { player.seekTo((player.currentPosition - 10000).coerceAtLeast(0)) }
-                Action(if (player.playWhenReady) "Pause" else "Play") {
-                    if (player.playWhenReady) player.pause() else player.play()
-                }
-                Action("+30 s") { player.seekTo(player.currentPosition + 30000) }
-                Label(position(player))
-            }
-        }
-    }
-}
-
 class TvPresentation(private val phone: PhoneActivity, tv: Display) :
     Presentation(phone, tv, android.R.style.Theme_Material_NoActionBar_Fullscreen) {
+    private val controls = TvControls()
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        controls.key(event, display?.displayId) || super.dispatchKeyEvent(event)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val screen = ComposeView(context)
         screen.setViewTreeLifecycleOwner(phone)
         screen.setViewTreeSavedStateRegistryOwner(phone)
-        screen.setContent { TvScreen(display.displayId) }
+        screen.setContent { TvScreen(display.displayId, controls) }
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(
+            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT
+        ) { controls.hide() }
         setContentView(screen)
         setCancelable(false)
         configureTv(requireNotNull(window), display)

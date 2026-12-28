@@ -136,7 +136,7 @@ Android **moves** an activity to the phone when its display disconnects. It does
 1. `DisplayWatcher` reports the TV gone: pause, save the position, set `TvState.None`.
 2. `TvActivity` finishes itself when the state is `None`, or when it finds it is on `Display.DEFAULT_DISPLAY`.
 3. `PhoneActivity` changes from the information display to the phone screen, with **Resume** showing the saved position.
-4. Reconnecting opens `TvActivity` again at the same position, **paused**.
+4. After reconnecting, open the selected TV screen automatically or through **Show on TV** on the phone. Keep the same position, **paused**.
 
 Cover both orders: the display event can arrive before or after the activity is moved.
 
@@ -223,6 +223,8 @@ Each package also needs a `<package>` line under `<queries>` in the manifest, or
 ## 6. Tests
 
 Jason runs these on the **release** build and fills in the results. Do the whole table twice: once with the TV set to **mirror**, once to **desktop** (Settings > External Displays).
+
+**Manual startup is acceptable.** For tests 1, 8, 9 and 11, record whether the TV screen opened automatically or after tapping **Show on TV**. Keep the same player throughout the reconnect tests. Record any ADB intervention separately.
 
 **Hardware:** Pixel 11, USB-C adapter with HDMI and power pass-through, Bluetooth keyboard and mouse, the Vizio TV.
 

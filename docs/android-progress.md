@@ -14,6 +14,8 @@ Wireless ADB was verified by reading the Pixel 11 model over Wi-Fi. Phase 0 is c
 
 ## External display test app
 
+Jason accepts manual dual-screen startup after connecting a monitor. Automatic opening remains optional. Next, test Desktop with Presentation and **Show on TV** on the phone. Verify mouse clicks and keyboard control on the TV. The five reconnect cycles can include manual startup.
+
 - [x] Step 1. Build and install the separate `tvdash test` project over Wi-Fi.
 - [x] Step 2. Build the phone player with one Media3 playback service.
 - [x] Step 3. Build, install and launch the release APK with display detection and TvActivity.
@@ -22,9 +24,14 @@ Wireless ADB was verified by reading the Pixel 11 model over Wi-Fi. Phase 0 is c
 - [x] Jason confirmed moving video, TV audio and continued counter updates during playback after launching with HDMI connected.
 - [x] Measured one Presentation cycle with one player. The first reconnect attempt failed and a second request restored the picture.
 - [x] Installed the automatic retry build. With HDMI already attached, it showed a first frame on attempt 1.
-- [ ] Check immediate launch on reconnect and whether returning focus to the phone restores a missing picture. Eight timed attempts failed on display 7, then Reopen TV screen worked.
+- [x] Desktop automatic reconnect failed on display 8. A phone tap and a separate display wake restored the test picture.
+- [x] Jason confirmed Mirror mode with separate screens. Display 11 opened on attempt 1 with the TV on and the phone counter advancing.
+- [ ] Check Mirror reconnection during active playback.
 - [ ] Step 4. Retest unplug and reconnect with Presentation. Compare positions and verify the player count across five cycles.
 - [x] Added the Presentation option early because Android blocked Activity launches on reconnect. The Pixel has Presentation selected. See [test observations](android-test-results.md).
+- [x] Step 5. Install TV controls and check mouse clicks and keys via ADB on Desktop.
+- [ ] Verify physical mouse hover, keyboard input and focus after touching the phone.
+- [ ] Resolve mouse routing. Mirror sent the pointer to the phone while the video was on the TV. Desktop routed the pointer to the Vizio.
 - [ ] Run the full ten-minute playback test.
 
 The wireless launch logged the built-in display, `player created 1` and `video 1920x1080`.

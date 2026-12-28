@@ -131,7 +131,7 @@ Pass the app's private folder in for files. Keep tokens and the database passwor
 | `TvActivity` | The Windows dashboard and player on the TV |
 | `PhoneActivity` | Always on the phone. Shows the **under-the-TV screen** (7) when the TV is connected, else the **Metro** app |
 
-Switch on the **TV connection only**, never on whether a keyboard is paired.
+Use the external display connection to detect TV availability. Ignore keyboard and mouse pairing. Dual-screen mode may start automatically or when Jason taps **Show on TV** on the phone after connecting a monitor. The plugged-in rows below describe the result once dual-screen mode starts. Unplugging still pauses playback and saves the position automatically.
 
 ### 2.2 What happens when
 
