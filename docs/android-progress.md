@@ -22,6 +22,7 @@ Wireless ADB was verified by reading the Pixel 11 model over Wi-Fi. Phase 0 is c
 - [x] Jason confirmed moving video, TV audio and continued counter updates during playback after launching with HDMI connected.
 - [x] Measured one Presentation cycle with one player. The first reconnect attempt failed and a second request restored the picture.
 - [x] Installed the automatic retry build. With HDMI already attached, it showed a first frame on attempt 1.
+- [ ] Check immediate launch on reconnect and whether returning focus to the phone restores a missing picture. Eight timed attempts failed on display 7, then Reopen TV screen worked.
 - [ ] Step 4. Retest unplug and reconnect with Presentation. Compare positions and verify the player count across five cycles.
 - [x] Added the Presentation option early because Android blocked Activity launches on reconnect. The Pixel has Presentation selected. See [test observations](android-test-results.md).
 - [ ] Run the full ten-minute playback test.

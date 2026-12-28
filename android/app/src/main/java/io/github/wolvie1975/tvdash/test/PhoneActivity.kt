@@ -30,6 +30,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 fun Label(text: String, size: Int = 18) {
@@ -121,6 +124,15 @@ class PhoneActivity : ComponentActivity() {
     private var usePresentation by mutableStateOf(false)
     private var launchIssue by mutableStateOf<String?>(null)
 
+    private val phoneFocused = MutableStateFlow(false)
+    private var reopen by mutableIntStateOf(0)
+    private var needsFocus by mutableStateOf(false)
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        phoneFocused.value = hasFocus
+    }
+
     private fun dismissPresentation() {
         presentation?.dismiss()
         presentation = null
@@ -128,11 +140,13 @@ class PhoneActivity : ComponentActivity() {
 
     private suspend fun showTv(id: Int?, reopen: Boolean) {
         launchIssue = null
+        needsFocus = false
         dismissPresentation()
         if (reopen || usePresentation) TvActivity.active?.finish()
         if (id == null) return
-        // Allow desktop setup and any previous window teardown to finish.
-        delay(700)
+        // Try Presentation as soon as HDMI appears. Desktop setup may move
+        // focus away from the phone before the window has been created.
+        if (!usePresentation) delay(700)
         if (id != DisplayWatcher.outputId || isFinishing || isDestroyed) return
         if (usePresentation) {
             showPresentation(id)
@@ -151,9 +165,16 @@ class PhoneActivity : ComponentActivity() {
         // DisplayManager can list HDMI before WindowManager accepts a window.
         // Re-read the display each time. A new display ID cancels this effect.
         val manager = getSystemService(DisplayManager::class.java)!!
-        val waits = longArrayOf(0, 300, 600, 1000, 1500, 2000, 2000, 2000)
+        val waits = longArrayOf(0, 350, 1000, 2000, 4000)
         for ((index, wait) in waits.withIndex()) {
-            delay(wait)
+            if (index > 0 && !phoneFocused.value) {
+                needsFocus = true
+                EventLog.record("Waiting for phone focus before retry on display $id")
+                // Also retry if desktop initialization completes without a focus change.
+                withTimeoutOrNull(wait) { phoneFocused.first { it } }
+            } else {
+                delay(wait)
+            }
             if (id != DisplayWatcher.outputId || isFinishing || isDestroyed) return
             val display = manager.getDisplay(id)
             if (display == null || !display.isValid) {
@@ -161,19 +182,30 @@ class PhoneActivity : ComponentActivity() {
                 continue
             }
             try {
+                EventLog.record("Opening display $id, phoneFocus=${hasWindowFocus()}, flags=${display.flags}")
                 presentation = TvPresentation(this, display).also { it.show() }
+                needsFocus = false
                 EventLog.record("Presentation shown on display $id, attempt ${index + 1}")
                 return
             } catch (error: WindowManager.InvalidDisplayException) {
                 EventLog.record("Display $id unavailable on attempt ${index + 1}: ${error.message}")
             } catch (error: RuntimeException) {
                 EventLog.record("Presentation failed: $error")
+                needsFocus = false
                 launchIssue = "Presentation failed. See Test menu."
                 return
             }
         }
         EventLog.record("Display $id unavailable after ${waits.size} attempts")
-        launchIssue = "TV unavailable. Use Reopen TV screen in Test menu."
+        needsFocus = true
+        if (!phoneFocused.value) {
+            // The display ID or an explicit retry cancels this suspended effect.
+            phoneFocused.first { it }
+            if (id == DisplayWatcher.outputId && !isFinishing && !isDestroyed) {
+                EventLog.record("Phone regained focus. Retrying display $id")
+                reopen++
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -189,7 +221,6 @@ class PhoneActivity : ComponentActivity() {
         setContent {
             val state by DisplayWatcher.state.collectAsStateWithLifecycle()
             val tv = state as? TvState.Connected
-            var reopen by remember { mutableIntStateOf(0) }
             LaunchedEffect(tv?.displayId, reopen) {
                 window.decorView.keepScreenOn = tv != null
                 showTv(tv?.displayId, reopen > 0)
@@ -209,7 +240,12 @@ class PhoneActivity : ComponentActivity() {
                             menu = false
                         }) { menu = false }
                     } else {
-                        Action("Test menu") { menu = true }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Action("Test menu") { menu = true }
+                            if (tv != null && needsFocus) {
+                                Action("Show on TV") { if (presentation == null) reopen++ }
+                            }
+                        }
                         if (tv != null) {
                             launchIssue?.let { Label(it, 16) }
                             val now = java.time.LocalTime.now()

@@ -27,3 +27,9 @@ The test menu showed one player after reconnect. The first TV launch attempt rai
 | 15:06:12 | Phone 0 to TV 6 | 38,890 ms | 38,902 ms |
 
 The media session reported paused at 38,890 ms without an error. The visible TV window was 1920 × 1080 at 60 Hz.
+
+### Timed Presentation retries · Desktop
+
+On reconnect the Vizio became display 7. PhoneActivity lost focus at 15:11:18. Android rejected all eight attempts by 15:11:29. The phone still showed one player and playback stayed paused. After opening the phone menu, display 0 held focus. Reopen TV screen at 15:13:46 showed the first frame on display 7 at the saved 26,178 ms. Focus and elapsed time both changed, so this does not isolate the cause.
+
+The immediate-launch build opened display 7 on the first attempt at startup with HDMI attached, even with phoneFocus=false. It reported a first frame and a full 1920 × 1080 window. Phone focus alone is not a universal prerequisite. A physical reconnect remains untested on this build.
