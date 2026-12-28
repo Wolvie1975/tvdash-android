@@ -16,3 +16,4 @@ keystore.properties
 /.idea/
 /.vscode/
 /android/app/src/main/res/raw/test_video*.mp4
+/android/.kotlin/
