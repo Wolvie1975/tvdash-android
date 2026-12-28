@@ -142,6 +142,5 @@ class TvPresentation(private val phone: PhoneActivity, tv: Display) :
         setContentView(screen)
         setCancelable(false)
         configureTv(requireNotNull(window), display)
-        EventLog.record("Presentation on display ${display.displayId}")
     }
 }

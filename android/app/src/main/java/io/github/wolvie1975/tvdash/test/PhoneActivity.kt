@@ -3,9 +3,11 @@ package io.github.wolvie1975.tvdash.test
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
 import android.view.SurfaceView
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -133,13 +135,7 @@ class PhoneActivity : ComponentActivity() {
         delay(700)
         if (id != DisplayWatcher.outputId || isFinishing || isDestroyed) return
         if (usePresentation) {
-            val tv = getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(id) ?: return
-            try {
-                presentation = TvPresentation(this, tv).also { it.show() }
-            } catch (error: RuntimeException) {
-                EventLog.record("Presentation failed: $error")
-                launchIssue = "Presentation failed. See Test menu."
-            }
+            showPresentation(id)
         } else {
             openTv(this, id)
             // Android can reject a launch without throwing from startActivity.
@@ -149,6 +145,35 @@ class PhoneActivity : ComponentActivity() {
                 launchIssue = "TV did not open. Try Presentation in Test menu."
             }
         }
+    }
+
+    private suspend fun showPresentation(id: Int) {
+        // DisplayManager can list HDMI before WindowManager accepts a window.
+        // Re-read the display each time. A new display ID cancels this effect.
+        val manager = getSystemService(DisplayManager::class.java)!!
+        val waits = longArrayOf(0, 300, 600, 1000, 1500, 2000, 2000, 2000)
+        for ((index, wait) in waits.withIndex()) {
+            delay(wait)
+            if (id != DisplayWatcher.outputId || isFinishing || isDestroyed) return
+            val display = manager.getDisplay(id)
+            if (display == null || !display.isValid) {
+                EventLog.record("Waiting for display $id, attempt ${index + 1}")
+                continue
+            }
+            try {
+                presentation = TvPresentation(this, display).also { it.show() }
+                EventLog.record("Presentation shown on display $id, attempt ${index + 1}")
+                return
+            } catch (error: WindowManager.InvalidDisplayException) {
+                EventLog.record("Display $id unavailable on attempt ${index + 1}: ${error.message}")
+            } catch (error: RuntimeException) {
+                EventLog.record("Presentation failed: $error")
+                launchIssue = "Presentation failed. See Test menu."
+                return
+            }
+        }
+        EventLog.record("Display $id unavailable after ${waits.size} attempts")
+        launchIssue = "TV unavailable. Use Reopen TV screen in Test menu."
     }
 
     override fun onDestroy() {

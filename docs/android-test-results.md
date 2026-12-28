@@ -16,3 +16,14 @@ Jason resumed on the phone after unplugging. Exact position continuity was uncer
 ## Presentation comparison · Desktop
 
 The updated release reported no activity on display 4 after the launch request. Selecting Presentation in the test menu and reopening the TV screen reported a first frame at 0 ms, 1920 × 1080 at 60 Hz and a 1920 × 1080 window. The media session was paused without error. This check used an already connected TV. Reconnect and input testing remain open.
+
+### First measured Presentation handoff
+
+The test menu showed one player after reconnect. The first TV launch attempt raised `WindowManager.InvalidDisplayException` at 15:06:13. A second request at 15:06:21 displayed the video. Automatic reopening remains unverified.
+
+| Time | Event | Saved position | First frame position |
+|---|---|---:|---:|
+| 15:05:54 | TV 5 to phone 0 | 24,306 ms | 24,312 ms |
+| 15:06:12 | Phone 0 to TV 6 | 38,890 ms | 38,902 ms |
+
+The media session reported paused at 38,890 ms without an error. The visible TV window was 1920 × 1080 at 60 Hz.
