@@ -1,0 +1,22 @@
+[package]
+name = "tvdash-widgets"
+description = "Header widget pollers (weather)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+chrono.workspace = true
+lettre.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tvdash-core.workspace = true
+
+[dev-dependencies]
+reqwest.workspace = true
+serde_json.workspace = true

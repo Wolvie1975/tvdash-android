@@ -1,0 +1,3 @@
+# Memory is tight on the development machine: compile one crate at a time.
+[build]
+jobs = 1
