@@ -29,9 +29,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -99,6 +102,7 @@ fun TestMenu(
     select: (Boolean) -> Unit,
     reopen: () -> Unit,
     openOtherApps: () -> Unit,
+    openNotices: () -> Unit,
     close: () -> Unit
 ) {
     BackHandler(onBack = close)
@@ -117,6 +121,7 @@ fun TestMenu(
             if (tv != null) Action("Reopen TV screen", reopen)
         }
         Action("Other apps", openOtherApps)
+        Action("Texts and calls", openNotices)
         Label("player created: ${EventLog.creations}")
         Action("Copy event log") {
             context.getSystemService(ClipboardManager::class.java)
@@ -129,6 +134,17 @@ fun TestMenu(
 }
 
 class PhoneActivity : ComponentActivity() {
+    private var noticeOverlayJob: Job? = null
+    private var noticeOverlayStatus by mutableStateOf<String?>(null)
+
+    private fun scheduleNoticeOverlay(displayId: Int) {
+        noticeOverlayJob?.cancel()
+        noticeOverlayStatus = "TV label scheduled in 10 seconds."
+        noticeOverlayJob = lifecycleScope.launch {
+            noticeOverlayStatus = showNoticeTestLabel(applicationContext, displayId)
+        }
+    }
+
     private var presentation: TvPresentation? = null
     private var usePresentation by mutableStateOf(false)
     private var launchIssue by mutableStateOf<String?>(null)
@@ -246,16 +262,21 @@ class PhoneActivity : ComponentActivity() {
             }
             var menu by rememberSaveable { mutableStateOf(false) }
             var otherApps by rememberSaveable { mutableStateOf(false) }
+            var notices by rememberSaveable { mutableStateOf(false) }
             Column(
                 Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Playback { player, tick ->
-                    if (otherApps) {
-                        OtherAppsScreen(tv?.displayId, onTvLaunchRequested = { displayId ->
-                            player.pause()
-                            otherAppDisplay = displayId
-                        }, back = { otherApps = false })
+                    val onTvLaunch: (Int) -> Unit = { displayId ->
+                        player.pause()
+                        otherAppDisplay = displayId
+                    }
+                    if (notices) {
+                        NoticeTestScreen(tv?.displayId, noticeOverlayStatus, ::scheduleNoticeOverlay,
+                            onTvLaunch, back = { notices = false })
+                    } else if (otherApps) {
+                        OtherAppsScreen(tv?.displayId, onTvLaunch, back = { otherApps = false })
                     } else if (menu) {
                         TestMenu(usePresentation, { selected ->
                             usePresentation = selected
@@ -264,7 +285,7 @@ class PhoneActivity : ComponentActivity() {
                             otherAppDisplay = null
                             reopen++
                             menu = false
-                        }, openOtherApps = { otherApps = true }) { menu = false }
+                        }, openOtherApps = { otherApps = true }, openNotices = { notices = true }) { menu = false }
                     } else {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Action("Test menu") { menu = true }

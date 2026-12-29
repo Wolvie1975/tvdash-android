@@ -109,7 +109,7 @@ internal fun OtherAppsScreen(
     }
 }
 
-private fun launchOtherApp(context: Context, label: String, displayId: Int, intent: Intent?): String? {
+internal fun launchOtherApp(context: Context, label: String, displayId: Int, intent: Intent?): String? {
     if (intent == null) {
         EventLog.record("No launch intent for $label")
         return "$label is unavailable."
