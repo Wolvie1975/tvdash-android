@@ -1266,6 +1266,147 @@ impl PlexClient {
         Ok(format!("{}{key}", self.base))
     }
 
+    /// Choose Direct Play or targeted Plex HLS conversion based on device capabilities.
+    pub async fn plan_stream(&self, rating_key: &str, caps: &StreamRequestCaps) -> Result<StreamPlan> {
+        let meta = self.metadata(&format!("/library/metadata/{rating_key}"), &[], "item").await?;
+        let media = meta
+            .into_iter()
+            .flat_map(|m| m.media)
+            .find(|m| m.part.iter().any(|p| !p.key.is_empty()))
+            .ok_or_else(|| MediaError::Protocol("item has no playable file".into()))?;
+        let part = media
+            .part
+            .iter()
+            .find(|p| !p.key.is_empty())
+            .ok_or_else(|| MediaError::Protocol("item has no playable file".into()))?;
+        let key = &part.key;
+        if !key.starts_with('/') || key.starts_with("//") || key.contains('\\') {
+            return Err(MediaError::Protocol("expected a server-relative media path".into()));
+        }
+
+        let video_codec = media
+            .video_codec
+            .as_deref()
+            .or_else(|| part.stream.iter().find(|s| s.stream_type == Some(1)).and_then(|s| s.codec.as_deref()))
+            .map(normalize_codec);
+        let video_profile = part
+            .stream
+            .iter()
+            .find(|s| s.stream_type == Some(1))
+            .and_then(|s| s.profile.as_deref())
+            .map(|p| p.trim().to_ascii_lowercase());
+        let audio_stream = part
+            .stream
+            .iter()
+            .find(|s| s.stream_type == Some(2) && s.selected == Some(true))
+            .or_else(|| part.stream.iter().find(|s| s.stream_type == Some(2)));
+        let audio_codec = audio_stream
+            .and_then(|s| s.codec.as_deref())
+            .or(media.audio_codec.as_deref())
+            .map(normalize_codec);
+        let sub_stream = part
+            .stream
+            .iter()
+            .find(|s| s.stream_type == Some(3) && s.selected == Some(true));
+        let sub_codec = sub_stream.and_then(|s| s.codec.as_deref()).map(normalize_codec);
+
+        let video_profile_ok = match video_profile.as_deref() {
+            Some(p) => !p.contains("4:4:4") && !p.contains("444") && !p.contains("high 10"),
+            None => true,
+        };
+        let video_ok = video_profile_ok
+            && match video_codec.as_deref() {
+                Some(c) => caps.video_codecs.iter().any(|s| normalize_codec(s) == c),
+                None => true,
+            };
+        let audio_ok = match audio_codec.as_deref() {
+            Some(c) => !is_unsupported_android_audio(c) && caps.audio_codecs.iter().any(|s| normalize_codec(s) == c),
+            None => true,
+        };
+        let sub_ok = match sub_codec.as_deref() {
+            Some(c) => !is_picture_subtitle(c) && caps.subtitle_codecs.iter().any(|s| normalize_codec(s) == c),
+            None => true,
+        };
+        // Local playback keeps Direct Play unrestricted; max_bitrate_kbps currently
+        // caps the HLS transcode target. Remote bitrate enforcement lands with Settings.
+        let bitrate_ok = true;
+
+        if !caps.force_transcode && video_ok && audio_ok && sub_ok && bitrate_ok {
+            return Ok(StreamPlan {
+                url: format!("{}{key}", self.base),
+                is_hls: false,
+                transcode_session: None,
+                reason: "direct-play".to_owned(),
+            });
+        }
+
+        let mut reasons = Vec::new();
+        if caps.force_transcode {
+            reasons.push("fallback".to_owned());
+        }
+        if !video_ok {
+            reasons.push(format!("video:{}", video_codec.as_deref().unwrap_or("unknown")));
+        }
+        if !audio_ok {
+            reasons.push(format!("audio:{}", audio_codec.as_deref().unwrap_or("unknown")));
+        }
+        if !sub_ok {
+            reasons.push(format!("sub:{}", sub_codec.as_deref().unwrap_or("unknown")));
+        }
+        if !bitrate_ok {
+            reasons.push("bitrate".to_owned());
+        }
+
+        let direct_stream_video = if video_ok && sub_ok && bitrate_ok { "1" } else { "0" };
+        let direct_stream_audio = if audio_ok { "1" } else { "0" };
+        let subtitles = if !sub_ok { "burn" } else { "auto" };
+
+        let mut url = reqwest::Url::parse(&format!("{}/video/:/transcode/universal/start.m3u8", self.base))
+            .map_err(|_| MediaError::Protocol("invalid Plex transcode URL".into()))?;
+        {
+            let mut q = url.query_pairs_mut();
+            q.append_pair("path", &format!("/library/metadata/{rating_key}"));
+            q.append_pair("mediaIndex", "0");
+            q.append_pair("partIndex", "0");
+            q.append_pair("protocol", "hls");
+            q.append_pair("fastSeek", "1");
+            q.append_pair("directPlay", "0");
+            q.append_pair("directStream", direct_stream_video);
+            q.append_pair("directStreamAudio", direct_stream_audio);
+            q.append_pair("audioBoost", "100");
+            q.append_pair("subtitles", subtitles);
+            // Force standard 8-bit 4:2:0 H.264 (High/Main/Baseline) so Plex never emits
+            // High 4:4:4 Predictive (avc1.F40028), which Android decoders reject.
+            let target_bitrate = caps.max_bitrate_kbps.unwrap_or(12000);
+            let video_quality = if target_bitrate <= 8000 { "75" } else { "80" };
+            q.append_pair("videoQuality", video_quality);
+            q.append_pair("videoResolution", "1920x1080");
+            q.append_pair("session", &caps.session_id);
+            q.append_pair("X-Plex-Client-Profile-Name", "Generic");
+            q.append_pair(
+                "X-Plex-Client-Profile-Extra",
+                "add-transcode-target(type=videoProfile&context=streaming&protocol=hls&container=mpegts&videoCodec=h264&audioCodec=aac&replace=true)+add-limitation(scope=videoCodec&scopeName=h264&type=match&name=video.profile&value=baseline|main|high&isRequired=true)+add-limitation(scope=videoCodec&scopeName=h264&type=upperBound&name=video.bitDepth&value=8&isRequired=true)+add-limitation(scope=videoCodec&scopeName=h264&type=upperBound&name=video.level&value=41&isRequired=true)",
+            );
+            q.append_pair("maxVideoBitrate", &target_bitrate.to_string());
+        }
+
+        Ok(StreamPlan {
+            url: url.into(),
+            is_hls: true,
+            transcode_session: Some(caps.session_id.clone()),
+            reason: reasons.join(","),
+        })
+    }
+
+    /// Ask Plex to stop an active universal transcode session.
+    pub async fn stop_transcode(&self, session_id: &str) -> Result<()> {
+        let rb = self
+            .request(Method::GET, "/video/:/transcode/universal/stop")
+            .query(&[("session", session_id)]);
+        send(rb, "stop transcode").await?;
+        Ok(())
+    }
+
     pub async fn report_item_progress(
         &self, rating_key: &str, pos_ms: u64, duration_ms: Option<u64>, state: PlayState,
     ) -> Result<()> {
@@ -1781,12 +1922,19 @@ struct Media {
     audio_decision: Option<String>,
     video_resolution: Option<String>,
     audio_channels: Option<u32>,
+    video_codec: Option<String>,
+    audio_codec: Option<String>,
+    container: Option<String>,
+    bitrate: Option<u32>,
+    width: Option<u32>,
+    height: Option<u32>,
 }
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 struct Part {
     key: String,
+    container: Option<String>,
     #[serde(rename = "Stream")]
     stream: Vec<Stream>,
 }
@@ -1794,10 +1942,55 @@ struct Part {
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct Stream {
+    id: Option<u64>,
     stream_type: Option<u32>,
+    codec: Option<String>,
+    profile: Option<String>,
+    selected: Option<bool>,
     #[serde(rename = "DOVIPresent")]
     dovi_present: Option<bool>,
     color_trc: Option<String>,
+}
+
+/// Device codec capabilities passed to [`PlexClient::plan_stream`].
+#[derive(Debug, Clone)]
+pub struct StreamRequestCaps {
+    pub video_codecs: Vec<String>,
+    pub audio_codecs: Vec<String>,
+    pub subtitle_codecs: Vec<String>,
+    pub max_bitrate_kbps: Option<u32>,
+    pub session_id: String,
+    pub force_transcode: bool,
+}
+
+/// Playback URL chosen by [`PlexClient::plan_stream`].
+#[derive(Debug, Clone)]
+pub struct StreamPlan {
+    pub url: String,
+    pub is_hls: bool,
+    pub transcode_session: Option<String>,
+    pub reason: String,
+}
+
+fn normalize_codec(codec: &str) -> String {
+    match codec.trim().to_ascii_lowercase().as_str() {
+        "dca" | "dts-hd" | "dts-hd ma" => "dts".to_owned(),
+        "h265" | "x265" => "hevc".to_owned(),
+        "x264" => "h264".to_owned(),
+        "aac_latm" => "aac".to_owned(),
+        "pgssub" | "hdmv_pgs_subtitle" => "pgs".to_owned(),
+        "dvd_subtitle" => "vobsub".to_owned(),
+        "subrip" => "srt".to_owned(),
+        other => other.to_owned(),
+    }
+}
+
+fn is_picture_subtitle(codec: &str) -> bool {
+    matches!(codec, "pgs" | "vobsub" | "dvb_subtitle" | "dvbsub" | "dvdsub")
+}
+
+fn is_unsupported_android_audio(codec: &str) -> bool {
+    matches!(codec, "dts" | "truehd" | "mlp")
 }
 
 #[derive(Debug, Default, Deserialize)]

@@ -3,7 +3,7 @@
 use std::sync::{Arc, LazyLock};
 
 use tokio::runtime::{Builder, Runtime};
-use tvdash_media::plex::{DEFAULT_ACCOUNT_URL, PlexAccount, PlexClient};
+use tvdash_media::plex::{DEFAULT_ACCOUNT_URL, PlexAccount, PlexClient, StreamRequestCaps};
 use tvdash_media::{MediaError, MediaSource, PlayState};
 
 uniffi::setup_scaffolding!();
@@ -58,9 +58,22 @@ pub struct ContinueItem {
 }
 
 #[derive(uniffi::Record)]
+pub struct StreamCapabilities {
+    pub video_codecs: Vec<String>,
+    pub audio_codecs: Vec<String>,
+    pub subtitle_codecs: Vec<String>,
+    pub max_bitrate_kbps: Option<u32>,
+    pub session_id: String,
+    pub force_transcode: bool,
+}
+
+#[derive(uniffi::Record)]
 pub struct StreamRequest {
     pub url: String,
     pub token: String,
+    pub is_hls: bool,
+    pub transcode_session: Option<String>,
+    pub reason: String,
 }
 
 #[derive(uniffi::Enum)]
@@ -121,7 +134,36 @@ impl PlexSession {
 
     pub fn open_stream(&self, id: String) -> Result<StreamRequest, BridgeError> {
         let url = runtime()?.block_on(self.client.direct_stream_endpoint(&id))?;
-        Ok(StreamRequest { url, token: self.token.clone() })
+        Ok(StreamRequest {
+            url,
+            token: self.token.clone(),
+            is_hls: false,
+            transcode_session: None,
+            reason: "direct-play".to_owned(),
+        })
+    }
+
+    pub fn plan_stream(&self, id: String, capabilities: StreamCapabilities) -> Result<StreamRequest, BridgeError> {
+        let caps = StreamRequestCaps {
+            video_codecs: capabilities.video_codecs,
+            audio_codecs: capabilities.audio_codecs,
+            subtitle_codecs: capabilities.subtitle_codecs,
+            max_bitrate_kbps: capabilities.max_bitrate_kbps,
+            session_id: capabilities.session_id,
+            force_transcode: capabilities.force_transcode,
+        };
+        let plan = runtime()?.block_on(self.client.plan_stream(&id, &caps))?;
+        Ok(StreamRequest {
+            url: plan.url,
+            token: self.token.clone(),
+            is_hls: plan.is_hls,
+            transcode_session: plan.transcode_session,
+            reason: plan.reason,
+        })
+    }
+
+    pub fn stop_transcode(&self, session_id: String) -> Result<(), BridgeError> {
+        Ok(runtime()?.block_on(self.client.stop_transcode(&session_id))?)
     }
 
     pub fn report_progress(

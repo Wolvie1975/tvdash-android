@@ -14,7 +14,9 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -39,7 +41,11 @@ import kotlinx.coroutines.withContext
 class PlaybackService : MediaSessionService() {
     private data class Active(
         val session: PlexSession,
-        val item: ContinueItem
+        val item: ContinueItem,
+        val transcodeSession: String?,
+        val isHls: Boolean,
+        val requestedResumeMs: Long,
+        val hlsOffsetMs: Long
     )
 
     private data class Report(
@@ -80,6 +86,9 @@ class PlaybackService : MediaSessionService() {
         private val _playbackError = MutableStateFlow<String?>(null)
         val playbackError = _playbackError.asStateFlow()
 
+        private val _streamMode = MutableStateFlow<String?>(null)
+        val streamMode = _streamMode.asStateFlow()
+
         private val _progressReportFailed = MutableStateFlow(false)
         val progressReportFailed = _progressReportFailed.asStateFlow()
 
@@ -91,6 +100,7 @@ class PlaybackService : MediaSessionService() {
         val serverName = MutableStateFlow<String?>(null)
         val titles = MutableStateFlow<List<ContinueItem>>(emptyList())
         var onRequestPlay: ((ContinueItem) -> Unit)? = null
+        var onFallbackToHls: ((ContinueItem, Long) -> Unit)? = null
 
         fun isUnpluggedBadgeVisible(itemId: String): Boolean {
             if (_unpluggedPausedItemId.value != itemId) return false
@@ -143,7 +153,11 @@ class PlaybackService : MediaSessionService() {
             p.seekTo((p.currentPosition + deltaMs).coerceAtLeast(0))
         }
 
-        fun currentPosition(): Long = instance?.player?.currentPosition?.coerceAtLeast(0) ?: 0L
+        fun currentPosition(): Long {
+            val service = instance ?: return 0L
+            val offset = service.active?.hlsOffsetMs ?: 0L
+            return offset + service.player.currentPosition.coerceAtLeast(0)
+        }
 
         fun clearError() {
             _playbackError.value = null
@@ -153,7 +167,17 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         DisplayWatcher.start(this)
-        player = ExoPlayer.Builder(this).build().apply {
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                /* minBufferMs = */ 15_000,
+                /* maxBufferMs = */ 50_000,
+                /* bufferForPlaybackMs = */ 2_000,
+                /* bufferForPlaybackAfterRebufferMs = */ 4_000
+            )
+            .build()
+        player = ExoPlayer.Builder(this)
+            .setLoadControl(loadControl)
+            .build().apply {
             setAudioAttributes(AudioAttributes.DEFAULT, true)
             setHandleAudioBecomingNoisy(true)
         }
@@ -185,7 +209,8 @@ class PlaybackService : MediaSessionService() {
         periodicJob = scope.launch {
             while (true) {
                 if (_activeItem.value != null) {
-                    _positionMs.value = player.currentPosition.coerceAtLeast(0)
+                    val offset = active?.hlsOffsetMs ?: 0L
+                    _positionMs.value = offset + player.currentPosition.coerceAtLeast(0)
                 }
                 delay(500)
             }
@@ -232,6 +257,14 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                val current = active
+                val response = generateSequence(error.cause) { it.cause }
+                    .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
+                if (current != null && !current.isHls && response?.responseCode == 416 && onFallbackToHls != null) {
+                    Log.i("tvdash-playback", "Direct Play HTTP 416 for ${current.item.title}; retrying via Plex HLS at ${current.requestedResumeMs} ms")
+                    onFallbackToHls?.invoke(current.item, current.requestedResumeMs)
+                    return
+                }
                 _playbackError.value = playbackFailure(error)
             }
         })
@@ -247,7 +280,13 @@ class PlaybackService : MediaSessionService() {
         stopInternal()
         _playbackError.value = null
         _unpluggedPausedItemId.value = null
-        val uri = Uri.parse(stream.url)
+        val hlsOffsetMs = if (stream.isHls && resumeMs > 1000) (resumeMs / 1000) * 1000 else 0L
+        val rawUri = Uri.parse(stream.url)
+        val uri = if (hlsOffsetMs > 0) {
+            rawUri.buildUpon().appendQueryParameter("offset", (hlsOffsetMs / 1000).toString()).build()
+        } else {
+            rawUri
+        }
         val host = uri.host.orEmpty()
         connectionCategory = when {
             host.endsWith(".plex.direct", ignoreCase = true) -> "plex-direct"
@@ -255,22 +294,36 @@ class PlaybackService : MediaSessionService() {
                 "plex-hosted"
             else -> "other"
         }
+        val headers = mutableMapOf(
+            "X-Plex-Token" to stream.token,
+            "X-Plex-Client-Identifier" to clientId,
+            "X-Plex-Product" to "tvdash",
+            "X-Plex-Version" to "0.1.0",
+            "X-Plex-Platform" to "Android",
+            "X-Plex-Device-Name" to "tvdash Android"
+        )
+        if (stream.isHls) {
+            headers["X-Plex-Client-Profile-Name"] = "Generic"
+            headers["X-Plex-Client-Profile-Extra"] =
+                "add-transcode-target(type=videoProfile&context=streaming&protocol=hls&container=mpegts&videoCodec=h264&audioCodec=aac&replace=true)+add-limitation(scope=videoCodec&scopeName=h264&type=match&name=video.profile&value=baseline|main|high&isRequired=true)+add-limitation(scope=videoCodec&scopeName=h264&type=upperBound&name=video.bitDepth&value=8&isRequired=true)+add-limitation(scope=videoCodec&scopeName=h264&type=upperBound&name=video.level&value=41&isRequired=true)"
+        }
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent("tvdash/0.1.0")
             .setAllowCrossProtocolRedirects(false)
-            .setDefaultRequestProperties(mapOf(
-                "X-Plex-Token" to stream.token,
-                "X-Plex-Client-Identifier" to clientId,
-                "X-Plex-Product" to "tvdash",
-                "X-Plex-Version" to "0.1.0",
-                "X-Plex-Platform" to "Android",
-                "X-Plex-Device-Name" to "tvdash Android"
-            ))
-        val source = ProgressiveMediaSource.Factory(http).createMediaSource(MediaItem.fromUri(uri))
-        active = Active(plexSession, item)
+            .setDefaultRequestProperties(headers)
+        val source = if (stream.isHls) {
+            HlsMediaSource.Factory(http).createMediaSource(MediaItem.fromUri(uri))
+        } else {
+            ProgressiveMediaSource.Factory(http).createMediaSource(MediaItem.fromUri(uri))
+        }
+        val modeLabel = if (stream.isHls) "Converting (${stream.reason})" else "Direct Play"
+        Log.i("tvdash-playback", "starting ${item.title}: $modeLabel, offsetMs=$hlsOffsetMs, connection=$connectionCategory")
+        active = Active(plexSession, item, stream.transcodeSession, stream.isHls, resumeMs.coerceAtLeast(0), hlsOffsetMs)
+        _streamMode.value = modeLabel
         _activeItem.value = item
         _positionMs.value = resumeMs.coerceAtLeast(0)
-        player.setMediaSource(source, resumeMs)
+        val startPosition = if (hlsOffsetMs > 0) 0L else resumeMs
+        player.setMediaSource(source, startPosition)
         player.prepare()
         player.play()
     }
@@ -288,14 +341,22 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun stopInternal() {
+        val current = active
         report(ProgressState.STOPPED)
         active = null
         _activeItem.value = null
+        _streamMode.value = null
         _isPlaying.value = false
         _positionMs.value = 0L
         readyForReporting = false
         player.stop()
         player.clearMediaItems()
+        val tx = current?.transcodeSession
+        if (current != null && tx != null) {
+            scope.launch(Dispatchers.IO) {
+                runCatching { current.session.stopTranscode(tx) }
+            }
+        }
     }
 
     private fun detachOutput() {
@@ -311,7 +372,7 @@ class PlaybackService : MediaSessionService() {
         val actualDuration = player.duration.takeIf { it != C.TIME_UNSET && it > 0 }?.toULong()
         val enqueued = reports.trySend(Report(
             playing,
-            player.currentPosition.coerceAtLeast(0).toULong(),
+            (playing.hlsOffsetMs + player.currentPosition.coerceAtLeast(0)).toULong(),
             actualDuration ?: playing.item.durationMs,
             state,
             periodic
@@ -323,8 +384,13 @@ class PlaybackService : MediaSessionService() {
         val response = generateSequence(error.cause) { it.cause }
             .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
         if (response == null) {
-            Log.w("tvdash-playback", "Direct Play failed: code=${error.errorCodeName}, connection=$connectionCategory")
-            return "This file could not play directly on the phone."
+            val kind = if (active?.isHls == true) "HLS" else "Direct Play"
+            Log.w("tvdash-playback", "$kind failed: code=${error.errorCodeName}, connection=$connectionCategory")
+            return if (active?.isHls == true) {
+                "The converted stream could not play on the phone."
+            } else {
+                "This file could not play directly on the phone."
+            }
         }
         val body = response.responseBody.take(4_096).toByteArray().decodeToString()
         val reason = when {

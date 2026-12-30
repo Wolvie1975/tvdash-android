@@ -5,6 +5,28 @@ and [external-display test plan](android-test-app-spec.md).
 
 ## Resume here
 
+**Milestone 3 is built and verified on the Pixel.** Added stream codec/profile
+deserialization and `plan_stream` / `stop_transcode` in
+`crates/media/src/plex.rs`, exposed them through `crates/mobile/src/lib.rs`,
+added `androidx.media3:media3-exoplayer-hls:1.11.0`, added `DeviceCodecs`
+(`MediaCodecList` probe), and updated `PlaybackService`, `PhoneModel`, and
+`PhoneActivity` to choose Direct Play vs. Plex HLS transcoding (and show
+`Direct Play` or `Converting (...)` under the player title). Added
+`X-Plex-Client-Profile-Extra` (`video.profile=baseline|main|high`, 8-bit,
+level 4.1) to prevent Plex from emitting unsupported `avc1.F40028` High 4:4:4
+streams, `force_transcode` fallback on Direct Play HTTP 416, `offset=<seconds>`
+for mid-stream HLS resumes, `DefaultLoadControl` (`15–50 s` buffer, `2 s`
+playback / `4 s` rebuffer), and generation-based cancellation in `PhoneModel`.
+HLS targets `8000 kbps` (`videoQuality=75`) on the phone and `12000 kbps`
+(`videoQuality=80`) on the TV while keeping local Direct Play unrestricted. On
+2026-12-30, normal titles (`Meg 2: The Trench`, `Douglas Is Cancelled`,
+`The 33`, `Little Women`, `Chuck`, `The Assessment`) played as Direct Play.
+*The Wandering Earth* (`sub:pgs`) and *Digger* (HTTP 416 → HLS fallback) both
+start and play at their resume positions, with periodic play/pause buffering
+to investigate on the Plex server dashboard (transcode speed / hardware accel /
+segment duration). Next: **Milestone 4** (Metro style, Start, Library, movie,
+show, season, collections).
+
 **Milestone 2 is built and verified on the Pixel + TV.** Added
 `DisplayWatcher`, `PlaybackService` (single `ExoPlayer` + `MediaSessionService`
 owning Plex timeline reporting and synchronous surface handoff), `TvActivity`

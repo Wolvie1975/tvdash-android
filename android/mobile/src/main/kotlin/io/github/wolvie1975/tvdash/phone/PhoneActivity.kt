@@ -334,6 +334,7 @@ private fun PlayerScreen(model: PhoneModel) {
     val videoSize by PlaybackService.videoSize.collectAsStateWithLifecycle()
     val position by PlaybackService.positionMs.collectAsStateWithLifecycle()
     val playbackError by PlaybackService.playbackError.collectAsStateWithLifecycle()
+    val streamMode by PlaybackService.streamMode.collectAsStateWithLifecycle()
     val reportFailed by PlaybackService.progressReportFailed.collectAsStateWithLifecycle()
     BackHandler(onBack = model::returnToList)
 
@@ -344,7 +345,10 @@ private fun PlayerScreen(model: PhoneModel) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Button("Back", action = model::returnToList)
             Spacer(Modifier.width(12.dp))
-            Text(item.title, size = 18, bold = true)
+            Column {
+                Text(item.title, size = 18, bold = true)
+                streamMode?.let { Text(it, size = 12, color = secondary) }
+            }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             val failure = model.error ?: playbackError

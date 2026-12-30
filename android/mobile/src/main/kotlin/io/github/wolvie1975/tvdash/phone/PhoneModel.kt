@@ -15,6 +15,9 @@ import io.github.wolvie1975.tvdash.bridge.checkLinkCode
 import io.github.wolvie1975.tvdash.bridge.connectPlex
 import io.github.wolvie1975.tvdash.bridge.createLinkCode
 import io.github.wolvie1975.tvdash.data.PlexCredentials
+import io.github.wolvie1975.tvdash.display.DisplayWatcher
+import io.github.wolvie1975.tvdash.display.TvState
+import io.github.wolvie1975.tvdash.playback.DeviceCodecs
 import io.github.wolvie1975.tvdash.playback.PlaybackService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +33,7 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
     private var accountToken: String? = null
     private var session: PlexSession? = null
     private var operation: Job? = null
+    private var operationId = 0L
     private var networkAllowed = false
     private val resumeOverrides = mutableMapOf<String, Long>()
 
@@ -48,6 +52,7 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
 
     init {
         PlaybackService.onRequestPlay = { item -> play(item) }
+        PlaybackService.onFallbackToHls = { item, pos -> openTitle(item, pos, forceTranscode = true) }
     }
 
     fun setNetworkAccess(allowed: Boolean) {
@@ -117,11 +122,13 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
         openTitle(item, PlaybackService.currentPosition())
     }
 
-    private fun openTitle(item: ContinueItem, position: Long) =
-        runOperation("Could not open this title for Direct Play.") {
+    private fun openTitle(item: ContinueItem, position: Long, forceTranscode: Boolean = false) =
+        runOperation("Could not open this title for playback.") {
             val connected = session ?: return@runOperation
             val id = getClientId()
-            val stream = withContext(Dispatchers.IO) { connected.openStream(item.id) }
+            val maxBitrate = if (DisplayWatcher.state.value is TvState.Connected) 12_000u else 8_000u
+            val caps = DeviceCodecs.capabilities(maxBitrateKbps = maxBitrate, forceTranscode = forceTranscode)
+            val stream = withContext(Dispatchers.IO) { connected.planStream(item.id, caps) }
             PlaybackService.startStream(connected, item, stream, position, id)
         }
 
@@ -132,6 +139,8 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
             val position = PlaybackService.currentPosition()
             if (position > 0) resumeOverrides[active.id] = position
         }
+        operationId++
+        busy = false
         PlaybackService.stopPlayback()
         PlaybackService.clearError()
         error = null
@@ -158,28 +167,29 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
 
     private fun runOperation(failure: String, requireNetwork: Boolean = true, block: suspend () -> Unit) {
         if (requireNetwork && !networkAllowed) return
-        val previous = operation
-        previous?.cancel()
+        operation?.cancel()
+        val id = ++operationId
         error = null
+        busy = true
         operation = viewModelScope.launch {
-            previous?.join()
-            if (requireNetwork && !networkAllowed) return@launch
-            busy = true
             try {
                 block()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                error = failure
+                if (id == operationId) error = failure
             } finally {
-                signInCode = null
-                busy = false
+                if (id == operationId) {
+                    signInCode = null
+                    busy = false
+                }
             }
         }
     }
 
     override fun onCleared() {
-        if (PlaybackService.onRequestPlay != null) PlaybackService.onRequestPlay = null
+        PlaybackService.onRequestPlay = null
+        PlaybackService.onFallbackToHls = null
         super.onCleared()
     }
 }
