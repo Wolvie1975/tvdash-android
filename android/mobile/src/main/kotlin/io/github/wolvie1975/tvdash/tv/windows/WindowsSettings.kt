@@ -45,6 +45,7 @@ internal fun WindowsSettingsPage(
     serverName: String?,
     focusedKey: String,
     onFocusKey: (String) -> Unit,
+    onPreviewScreensaver: () -> Unit = {},
     onQuit: () -> Unit
 ) {
     val context = LocalContext.current
@@ -194,6 +195,11 @@ internal fun WindowsSettingsPage(
                                 AppSettings.screensaverLabel(settings.screensaverMinutes),
                                 focusedKey == "row:ss", { onFocusKey("row:ss") }) {
                                 AppSettings.update(context) { it.copy(screensaverMinutes = AppSettings.cycle(AppSettings.screensaverChoices, it.screensaverMinutes)) }
+                            }
+                            SettingsChoiceRow("Preview screensaver", "Show windows trade places right now",
+                                "Preview",
+                                focusedKey == "row:ss_prev", { onFocusKey("row:ss_prev") }) {
+                                onPreviewScreensaver()
                             }
                             SettingsToggleRow("Opening animation", "Ring and windows fly up when connected",
                                 settings.startupAnimation, focusedKey == "row:anim", { onFocusKey("row:anim") }) {

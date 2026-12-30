@@ -215,7 +215,9 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController, onQuit: () -> Un
     var subBackdrop by remember { mutableStateOf<Pair<String?, String?>>(null to null) }
     var dockVisible by remember { mutableStateOf(true) }
     var interactionTick by remember { mutableIntStateOf(0) }
+    var screensaverOpen by remember { mutableStateOf(false) }
     var clock by remember { mutableStateOf(LocalTime.now().format(tvClockFmt)) }
+    val settings by io.github.wolvie1975.tvdash.data.AppSettings.state.collectAsStateWithLifecycle()
 
     fun pushSub(route: TvSubRoute) { subStack.add(route) }
     fun popSub(): Boolean = if (subStack.isNotEmpty()) { subStack.removeAt(subStack.lastIndex); true } else false
@@ -245,11 +247,21 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController, onQuit: () -> Un
         }
     }
 
+    // Idle TV screensaver timer (spec 5.11): never starts while video is playing.
+    LaunchedEffect(settings.screensaverMinutes, activeItem, playing, interactionTick, screensaverOpen) {
+        if (screensaverOpen || settings.screensaverMinutes <= 0 || (activeItem != null && playing)) return@LaunchedEffect
+        delay(settings.screensaverMinutes * 60_000L)
+        screensaverOpen = true
+    }
+
     // Keyboard routing.
     DisposableEffect(keys, activeItem, allSectionsOpen, dockVisible) {
         keys.onUserActivity = {
+            if (screensaverOpen) screensaverOpen = false
             if (activeItem != null) {
                 dockVisible = true
+                interactionTick++
+            } else {
                 interactionTick++
             }
         }
@@ -487,6 +499,7 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController, onQuit: () -> Un
                                 serverName = serverName,
                                 focusedKey = focusedKey,
                                 onFocusKey = { focusedKey = it },
+                                onPreviewScreensaver = { screensaverOpen = true },
                                 onQuit = onQuit
                             )
                             is TvSection -> TvSectionPlaceholder(current)
@@ -518,6 +531,17 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController, onQuit: () -> Un
                     }
                 }
             )
+
+            // Spec 5.11: TV idle screensaver layer inside TvActivity/TvPresentation.
+            if (screensaverOpen) {
+                WindowsScreensaverOverlay(
+                    upNext = titles.firstOrNull(),
+                    onDismiss = {
+                        screensaverOpen = false
+                        interactionTick++
+                    }
+                )
+            }
 
             // Spec 9.4: Non-focusable 5 s slide-in bar at top right when a text or call arrives.
             val activeBanner = banner

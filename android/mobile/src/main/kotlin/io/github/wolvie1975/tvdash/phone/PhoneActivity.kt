@@ -66,6 +66,7 @@ private sealed interface PhoneRoute {
     data class CollectionDetail(val collection: CollectionRecord) : PhoneRoute
     data object Apps : PhoneRoute
     data object Info : PhoneRoute
+    data object Sports : PhoneRoute
     data object Settings : PhoneRoute
 }
 
@@ -108,7 +109,16 @@ class PhoneActivity : ComponentActivity() {
             val tvState by DisplayWatcher.state.collectAsStateWithLifecycle()
             val activeItem by PlaybackService.activeItem.collectAsStateWithLifecycle()
             val playing by PlaybackService.isPlaying.collectAsStateWithLifecycle()
-            val stack = remember { mutableStateListOf<PhoneRoute>(PhoneRoute.Start) }
+            val stack = remember {
+                val list = mutableStateListOf<PhoneRoute>(PhoneRoute.Start)
+                when (intent?.getStringExtra("tvdash_route")) {
+                    "info" -> list.add(PhoneRoute.Info)
+                    "sports" -> list.add(PhoneRoute.Sports)
+                    "library" -> list.add(PhoneRoute.Library)
+                    "apps" -> list.add(PhoneRoute.Apps)
+                }
+                list
+            }
             val currentRoute = stack.lastOrNull() ?: PhoneRoute.Start
 
             fun push(route: PhoneRoute) {
@@ -169,6 +179,56 @@ class PhoneActivity : ComponentActivity() {
 
             LaunchedEffect(playing) {
                 if (playing) cancelTvOffCountdown()
+            }
+
+            // Keep the Home Screen widget snapshot warm without overwriting good data during startup/reconnect.
+            val weather by InfoStore.weather.collectAsStateWithLifecycle()
+            val leaf by InfoStore.leaf.collectAsStateWithLifecycle()
+            LaunchedEffect(model.serverName, model.titles, weather, leaf) {
+                val existing = io.github.wolvie1975.tvdash.widget.TvdashWidgetStore.load(this@PhoneActivity)
+                val top = model.titles.firstOrNull()
+                val info = InfoStore.shortLeafText().ifBlank { InfoStore.shortWeatherText() }.ifBlank { existing.infoLine }
+                if (model.serverName != null && top != null) {
+                    val left = top.durationMs?.takeIf { it > 0u }?.let { dur ->
+                        val mins = ((dur.toLong() - top.resumeMs.toLong()).coerceAtLeast(0L) / 60_000L)
+                        if (mins >= 60) "${mins / 60} h ${mins % 60} m left" else "$mins min left"
+                    } ?: top.subtitle.orEmpty()
+                    io.github.wolvie1975.tvdash.widget.TvdashWidgetStore.save(
+                        this@PhoneActivity,
+                        io.github.wolvie1975.tvdash.widget.WidgetSnapshot(
+                            signedIn = true,
+                            upNextTitle = top.title,
+                            upNextMeta = left,
+                            infoLine = info,
+                            leafCharging = leaf?.charging == true
+                        )
+                    )
+                    val session = model.plexSession
+                    if (session != null) {
+                        val artPath = top.backdrop ?: top.poster
+                        if (!artPath.isNullOrBlank()) {
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                val bytes = runCatching {
+                                    if (top.backdrop != null) session.backdropBytes(artPath, 720u, 405u)
+                                    else session.posterBytes(artPath, 480u)
+                                }.getOrNull()
+                                if (bytes != null && bytes.isNotEmpty()) {
+                                    java.io.File(filesDir, "widget_bg.jpg").writeBytes(bytes)
+                                }
+                            }
+                            io.github.wolvie1975.tvdash.widget.TvdashWidgetProvider.refreshAll(this@PhoneActivity)
+                        }
+                    }
+                } else if (info != existing.infoLine || (leaf?.charging == true) != existing.leafCharging) {
+                    io.github.wolvie1975.tvdash.widget.TvdashWidgetStore.save(
+                        this@PhoneActivity,
+                        existing.copy(
+                            signedIn = existing.signedIn || model.serverName != null,
+                            infoLine = info,
+                            leafCharging = leaf?.charging == true
+                        )
+                    )
+                }
             }
 
             val connected = tvState as? TvState.Connected
@@ -252,6 +312,7 @@ class PhoneActivity : ComponentActivity() {
                                     onOpenLibrary = { push(PhoneRoute.Library) },
                                     onOpenApps = { push(PhoneRoute.Apps) },
                                     onOpenInfo = { push(PhoneRoute.Info) },
+                                    onOpenSports = { push(PhoneRoute.Sports) },
                                     onOpenSettings = { push(PhoneRoute.Settings) },
                                     onRefresh = model::refresh,
                                     onExit = ::exitApp
@@ -344,6 +405,7 @@ class PhoneActivity : ComponentActivity() {
                                 )
                                 PhoneRoute.Apps -> AppsScreen(::pop, ::exitApp)
                                 PhoneRoute.Info -> InformationScreen(::pop, ::exitApp)
+                                PhoneRoute.Sports -> ScoreboardScreen(::pop, ::exitApp)
                                 PhoneRoute.Settings -> MetroSettingsScreen(
                                     serverName = model.serverName,
                                     onRefresh = {

@@ -43,12 +43,14 @@ internal fun StartScreen(
     onOpenLibrary: () -> Unit,
     onOpenApps: () -> Unit,
     onOpenInfo: () -> Unit,
+    onOpenSports: () -> Unit,
     onOpenSettings: () -> Unit,
     onRefresh: () -> Unit,
     onExit: () -> Unit
 ) {
     val context = LocalContext.current
     val notices by NoticeWatcher.counts.collectAsStateWithLifecycle()
+    val settings by io.github.wolvie1975.tvdash.data.AppSettings.state.collectAsStateWithLifecycle()
     val unpluggedId by PlaybackService.unpluggedPausedItemId.collectAsStateWithLifecycle()
     var clock by remember { mutableStateOf(LocalTime.now().format(clockFmt)) }
     var date by remember { mutableStateOf(LocalDate.now().format(dateFmt)) }
@@ -256,7 +258,7 @@ internal fun StartScreen(
         Row(Modifier.fillMaxWidth().height(100.dp), horizontalArrangement = Arrangement.spacedBy(Metro.Gap)) {
             MetroTile(
                 title = "apps",
-                subtitle = "coming later",
+                subtitle = "streaming apps",
                 background = Metro.Purple,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 onClick = onOpenApps
@@ -270,14 +272,26 @@ internal fun StartScreen(
             )
         }
 
-        // Settings row
-        MetroTile(
-            title = "settings",
-            subtitle = "account · playback",
-            background = Metro.Tile,
-            modifier = Modifier.fillMaxWidth().height(84.dp),
-            onClick = onOpenSettings
-        )
+        // Row: Sports (respecting Settings › Sports › Show games tile) + Settings
+        Row(Modifier.fillMaxWidth().height(88.dp), horizontalArrangement = Arrangement.spacedBy(Metro.Gap)) {
+            if (settings.showGamesTile) {
+                MetroTile(
+                    title = "sports",
+                    subtitle = "scores · watch",
+                    subtitleColor = Color(0xFFFADBD8),
+                    background = Color(0xFFB13A30),
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    onClick = onOpenSports
+                )
+            }
+            MetroTile(
+                title = "settings",
+                subtitle = "account · playback",
+                background = Metro.Tile,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                onClick = onOpenSettings
+            )
+        }
 
         Spacer(Modifier.height(16.dp))
     }

@@ -5,6 +5,24 @@ and [external-display test plan](android-test-app-spec.md).
 
 ## Resume here
 
+**Milestone 13 is built and verified on the Pixel + TV.** Added:
+- `WindowsScreensaver.kt` — TV idle screensaver inside `TvPresentation` /
+  `TvActivity` (5 floating windows swapping sides every 5 min with ±14 dp
+  drift, night dimming, key/mouse dismiss ignoring first 1 s, plus **Preview
+  screensaver** row in TV Settings › Display).
+- `TvdashDreamService.kt` — Android `DreamService` phone screen saver (big
+  drifting day/time/weather on pure black, night dim, rotating bottom ticker
+  showing count-only unread texts, openable from Settings › Look › Screen saver).
+- `TvdashWidgetProvider.kt` + `widget_wide.xml` / `widget_tall.xml` +
+  `widget_scrim.xml` + `tvdash_widget_info.xml` — responsive Home Screen widget
+  (`tvdash`) switching between Wide and Tall layouts when resized, preserving
+  its last good Plex snapshot, with top-cropped backdrop + dark scrim, **games**
+  tile, direct-launch **app logo tiles**, and deep-link routing into `PhoneActivity`.
+- Also wired the **sports** tile on phone `StartScreen.kt` (respecting
+  `Settings › Sports › Show games tile`).
+On 2026-12-30, Jason confirmed Milestone 13 looks good. Next: **Milestone 14**
+(Openings, app icon, first run, missing states, signed build).
+
 **Milestone 12 is built and verified on the Pixel + TV.** Added shared
 persisted `AppSettings.kt` (no UI switcher — Windows is always TV, Metro is
 always phone), `WindowsSettings.kt` (glass frame with 8 colored cards: Display,
