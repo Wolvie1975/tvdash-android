@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.util.Rational
 import android.view.MotionEvent
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -151,7 +152,27 @@ class PhoneActivity : ComponentActivity() {
             }
 
             val connected = tvState as? TvState.Connected
-            if (connected != null && hasLocalAccess) {
+            val underTv = connected != null && hasLocalAccess
+            val showPlayer = !underTv && activeItem != null && !isUnpluggedPaused(activeItem!!.id)
+
+            // Spec 7 & 8.1: Under-the-TV is sideways + keep-screen-on + immersive.
+            // Unplugged phone UI is upright only, except the player.
+            LaunchedEffect(underTv, showPlayer) {
+                requestedOrientation = when {
+                    underTv -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    showPlayer -> ActivityInfo.SCREEN_ORIENTATION_SENSOR
+                    else -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                }
+                if (underTv) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    setImmersiveBars(true)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    if (!showPlayer) setImmersiveBars(false)
+                }
+            }
+
+            if (underTv && connected != null) {
                 UnderTvScreen(
                     tvState = connected,
                     busy = model.busy,
@@ -160,18 +181,7 @@ class PhoneActivity : ComponentActivity() {
                     onShowOnTv = ::showOnTv
                 )
             } else {
-                val showPlayer = activeItem != null && !isUnpluggedPaused(activeItem!!.id)
                 BackHandler(enabled = !showPlayer && stack.size > 1) { pop() }
-
-                // Spec 8.1 / 8.7: upright only, except the player.
-                LaunchedEffect(showPlayer) {
-                    requestedOrientation = if (showPlayer) {
-                        ActivityInfo.SCREEN_ORIENTATION_SENSOR
-                    } else {
-                        ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                    }
-                    if (!showPlayer) setImmersiveBars(false)
-                }
 
                 val showBottomBar = hasLocalAccess && model.serverName != null && !showPlayer && currentRoute != PhoneRoute.Start
                 val activeTab = when (currentRoute) {

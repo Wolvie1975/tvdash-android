@@ -2,17 +2,22 @@ package io.github.wolvie1975.tvdash.under
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -21,18 +26,34 @@ import io.github.wolvie1975.tvdash.R
 import io.github.wolvie1975.tvdash.display.TvState
 import io.github.wolvie1975.tvdash.playback.PlaybackService
 import kotlinx.coroutines.delay
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.ceil
 
 private val bg = Color(0xFF0B1020)
-private val card = Color(0xFF171E30)
-private val accent = Color(0xFF5B9DFF)
+private val windowBg = Color(0xFF222735)
 private val ink = Color(0xFFF1F3F7)
+private val sub = Color(0xFFD3D9E4)
 private val muted = Color(0xFFA0A6B5)
+private val blue = Color(0xFF5B9DFF)
+private val yellow = Color(0xFFFBBF24)
+private val teal = Color(0xFF2DD4BF)
+private val green = Color(0xFF7EE0B0)
 private val inter = FontFamily(Font(R.font.inter_regular))
-private val clockFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.ROOT)
+private val clockFmt = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+private val endFmt = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+private val dateFmt = DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.US)
 
+private val burnInOffsets = listOf(
+    0 to 0, 3 to 2, 6 to 0, 4 to -3, -2 to -4, -6 to -1, -3 to 3, 0 to 5
+)
+
+/**
+ * Section 7: Phone under the TV — small windows laid out at 844 x 390 dp.
+ * Large numbers stay large; text shortens if needed.
+ */
 @UnstableApi
 @Composable
 internal fun UnderTvScreen(
@@ -45,92 +66,266 @@ internal fun UnderTvScreen(
     val active by PlaybackService.activeItem.collectAsStateWithLifecycle()
     val playing by PlaybackService.isPlaying.collectAsStateWithLifecycle()
     val position by PlaybackService.positionMs.collectAsStateWithLifecycle()
+    val duration by PlaybackService.durationMs.collectAsStateWithLifecycle()
     val server by PlaybackService.serverName.collectAsStateWithLifecycle()
-    var clock by remember { mutableStateOf(LocalTime.now().format(clockFormat)) }
+
+    var clock by remember { mutableStateOf(LocalTime.now().format(clockFmt)) }
+    var dateLabel by remember { mutableStateOf(LocalDate.now().format(dateFmt)) }
+    var showOverlay by remember { mutableStateOf(false) }
+    var shiftIdx by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
         while (true) {
-            clock = LocalTime.now().format(clockFormat)
+            clock = LocalTime.now().format(clockFmt)
+            dateLabel = LocalDate.now().format(dateFmt)
             delay(15_000)
         }
     }
 
-    Column(
-        Modifier.fillMaxSize().background(bg).safeDrawingPadding().padding(24.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            BasicText(clock, style = TextStyle(color = ink, fontSize = 36.sp, fontFamily = inter, fontWeight = FontWeight.Bold))
-            BasicText(
-                "TV ${tvState.width}×${tvState.height} · ${tvState.refreshRate.toInt()} Hz",
-                style = TextStyle(color = muted, fontSize = 14.sp, fontFamily = inter)
-            )
+    // Subtle burn-in protection: shift by up to 6 dp every 3 minutes.
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(180_000)
+            shiftIdx = (shiftIdx + 1) % burnInOffsets.size
         }
+    }
 
-        Column(
-            Modifier.fillMaxWidth().background(card).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+    // Tap shows controls for 5 seconds while playing (spec 7).
+    LaunchedEffect(showOverlay) {
+        if (showOverlay) {
+            delay(5_000)
+            showOverlay = false
+        }
+    }
+
+    val (dx, dy) = burnInOffsets[shiftIdx]
+    val item = active
+    val isPlayingVideo = item != null
+
+    Box(
+        Modifier.fillMaxSize()
+            .background(bg)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) { showOverlay = true }
+            .padding(14.dp)
+            .offset(x = dx.dp, y = dy.dp)
+    ) {
+        Row(
+            Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            val item = active
-            if (item == null) {
-                BasicText("Under the TV · Idle", style = TextStyle(color = muted, fontSize = 14.sp, fontFamily = inter))
-                BasicText(
-                    server ?: if (busy) "Connecting to Plex…" else "Not connected to Plex",
-                    style = TextStyle(color = ink, fontSize = 22.sp, fontFamily = inter, fontWeight = FontWeight.SemiBold)
-                )
-                error?.let {
-                    BasicText(it, style = TextStyle(color = Color(0xFFFF9A9D), fontSize = 13.sp, fontFamily = inter))
+            // Large window (~62% width: 500 of 802)
+            if (isPlayingVideo && item != null) {
+                val leftMs = (duration - position).coerceAtLeast(0L)
+                val minsLeft = if (duration > 0) ceil(leftMs / 60_000.0).toInt().coerceAtLeast(1) else 0
+                val endLabel = if (!playing) {
+                    "paused"
+                } else if (duration > 0) {
+                    "ends ${LocalTime.now().plusSeconds(leftMs / 1000).format(endFmt)}"
+                } else {
+                    "playing"
+                }
+                val progress = if (duration > 0) (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
+
+                SmallWindow(
+                    title = "Now playing",
+                    accent = yellow,
+                    modifier = Modifier.weight(500f).fillMaxHeight().alpha(if (playing) 1f else 0.72f)
+                ) {
+                    Column(
+                        Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                UnderText(
+                                    if (minsLeft > 0) minsLeft.toString() else "–",
+                                    size = 138,
+                                    weight = FontWeight.Light,
+                                    lineHeight = 134
+                                )
+                                UnderText("min\nleft", size = 20, color = sub, maxLines = 2, modifier = Modifier.padding(bottom = 18.dp))
+                            }
+                            UnderText(
+                                endLabel,
+                                size = 22,
+                                color = if (playing) sub else yellow,
+                                weight = FontWeight.Medium,
+                                modifier = Modifier.padding(bottom = 20.dp)
+                            )
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            UnderText(item.title, size = 26, weight = FontWeight.SemiBold, maxLines = 1)
+                            val subLine = listOfNotNull(item.subtitle, item.episodeLabel).joinToString(" · ")
+                            if (subLine.isNotBlank()) UnderText(subLine, size = 16, color = muted, maxLines = 1)
+                            Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x33FFFFFF))) {
+                                Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(yellow))
+                            }
+                        }
+                    }
                 }
             } else {
-                BasicText(
-                    if (playing) "Under the TV · Playing" else "Under the TV · Paused",
-                    style = TextStyle(color = accent, fontSize = 14.sp, fontFamily = inter, fontWeight = FontWeight.Medium)
-                )
-                BasicText(
-                    item.title,
-                    style = TextStyle(color = ink, fontSize = 22.sp, fontFamily = inter, fontWeight = FontWeight.SemiBold)
-                )
-                BasicText(
-                    formatUnderTime(position),
-                    style = TextStyle(color = muted, fontSize = 16.sp, fontFamily = inter)
-                )
-                Spacer(Modifier.height(4.dp))
-                Box(
-                    Modifier.background(accent)
-                        .clickable(role = Role.Button, onClick = PlaybackService::togglePlayPause)
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                SmallWindow(
+                    title = dateLabel,
+                    accent = blue,
+                    modifier = Modifier.weight(500f).fillMaxHeight()
                 ) {
-                    BasicText(
-                        if (playing) "Pause" else "Play",
-                        style = TextStyle(color = Color(0xFF11151F), fontSize = 15.sp, fontFamily = inter, fontWeight = FontWeight.SemiBold)
-                    )
+                    Column(
+                        Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        UnderText(clock, size = 112, weight = FontWeight.Light, lineHeight = 112)
+                        val status = when {
+                            error != null -> error
+                            busy -> "Connecting to Plex…"
+                            server != null -> "$server · TV ${tvState.width}×${tvState.height}"
+                            else -> "Not connected to Plex"
+                        }
+                        UnderText(status, size = 18, color = if (error != null) Color(0xFFFF9A9D) else sub, maxLines = 1)
+                    }
+                }
+            }
+
+            // Right column (~38% width: 302 of 802)
+            Column(
+                Modifier.weight(302f).fillMaxHeight(),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                if (isPlayingVideo) {
+                    SmallWindow(
+                        title = "Now",
+                        accent = blue,
+                        modifier = Modifier.weight(1f).fillMaxWidth()
+                    ) {
+                        Column(
+                            Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            UnderText(clock, size = 44, weight = FontWeight.Light, lineHeight = 46)
+                            UnderText("TV ${tvState.width}×${tvState.height} · ${tvState.refreshRate.toInt()} Hz", size = 14, color = muted)
+                        }
+                    }
+                } else {
+                    SmallWindow(
+                        title = "Weather",
+                        accent = teal,
+                        modifier = Modifier.weight(1f).fillMaxWidth()
+                    ) {
+                        Column(
+                            Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            UnderText("--°", size = 64, weight = FontWeight.Light, lineHeight = 64)
+                            UnderText("arrives in Milestone 9", size = 14, color = muted)
+                        }
+                    }
+                }
+
+                SmallWindow(
+                    title = "Leaf",
+                    accent = green,
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                ) {
+                    Column(
+                        Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        UnderText("–", size = 54, weight = FontWeight.Light, lineHeight = 54)
+                        UnderText("charging info in M9", size = 14, color = muted)
+                    }
                 }
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(
-                Modifier.background(card)
-                    .clickable(role = Role.Button, onClick = onShowOnTv)
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+        // Ephemeral touch overlay (Play/Pause while playing, Show on TV / Retry when tapped).
+        if (showOverlay || server == null) {
+            Row(
+                Modifier.align(Alignment.BottomEnd)
+                    .padding(10.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xE60B1020))
+                    .padding(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                BasicText("Show on TV", style = TextStyle(color = ink, fontSize = 15.sp, fontFamily = inter))
-            }
-            if (server == null) {
-                Box(
-                    Modifier.background(accent)
-                        .clickable(role = Role.Button, onClick = onRetry)
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                ) {
-                    BasicText("Retry Plex", style = TextStyle(color = Color(0xFF11151F), fontSize = 15.sp, fontFamily = inter, fontWeight = FontWeight.SemiBold))
+                if (isPlayingVideo) {
+                    OverlayBtn(if (playing) "Pause" else "Play", yellow, Color(0xFF1C1505)) {
+                        PlaybackService.togglePlayPause()
+                        showOverlay = true
+                    }
                 }
+                if (server == null) {
+                    OverlayBtn("Retry Plex", blue, Color(0xFF11151F)) { onRetry() }
+                }
+                OverlayBtn("Show on TV", windowBg, ink) { onShowOnTv() }
             }
         }
     }
 }
 
-private fun formatUnderTime(milliseconds: Long): String {
-    val seconds = milliseconds.coerceAtLeast(0) / 1000
-    return if (seconds >= 3600) String.format(Locale.ROOT, "%d:%02d:%02d", seconds / 3600, seconds % 3600 / 60, seconds % 60)
-    else String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)
+@Composable
+private fun SmallWindow(
+    title: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(windowBg)) {
+        Row(
+            Modifier.fillMaxWidth()
+                .height(38.dp)
+                .background(accent.copy(alpha = 0.22f))
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(Modifier.size(12.dp).background(accent))
+            UnderText(title, size = 18, weight = FontWeight.SemiBold, maxLines = 1)
+        }
+        Box(Modifier.weight(1f).fillMaxWidth(), content = content)
+    }
+}
+
+@Composable
+private fun OverlayBtn(label: String, bgColor: Color, fgColor: Color, onClick: () -> Unit) {
+    Box(
+        Modifier.clip(RoundedCornerShape(10.dp))
+            .background(bgColor)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        UnderText(label, size = 15, color = fgColor, weight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun UnderText(
+    text: String,
+    size: Int,
+    color: Color = ink,
+    weight: FontWeight = FontWeight.Normal,
+    lineHeight: Int = (size * 1.15f).toInt(),
+    maxLines: Int = 1,
+    modifier: Modifier = Modifier
+) {
+    BasicText(
+        text = text,
+        modifier = modifier,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        style = TextStyle(
+            color = color,
+            fontSize = size.sp,
+            lineHeight = lineHeight.sp,
+            fontFamily = inter,
+            fontWeight = weight
+        )
+    )
 }

@@ -5,6 +5,17 @@ and [external-display test plan](android-test-app-spec.md).
 
 ## Resume here
 
+**Milestone 8 is built and verified on the Pixel + TV.** Rebuilt
+`UnderTvScreen.kt` as the sideways **small windows** display (spec 7):
+large `Now playing` (138 sp minutes left, end time / paused, title, bar) or
+`Date` (112 sp 12-hour `h:mm a` clock) window on the left, `Now` (44 sp
+`h:mm a`) / `Weather` and `Leaf` windows on the right, 38 dp tinted title
+bars with 12 dp squares, tap-to-reveal 5 s Play/Pause overlay, and ±6 dp
+burn-in shift every 3 min. Wired landscape lock, immersive system bars, and
+`FLAG_KEEP_SCREEN_ON` (only while connected) in `PhoneActivity.kt`. On
+2026-12-30, Jason confirmed Milestone 8 looks good. Next: **Milestone 9**
+(Information on both, Leaf, weather).
+
 **Milestone 7 is built and verified on the Pixel + TV.** Added
 `winInteractive` (`PointerEventPass.Initial` hover + `pressed && !previousPressed`
 click with `rememberUpdatedState`), `heroTitleSize` scaling, `AvatarImage`
