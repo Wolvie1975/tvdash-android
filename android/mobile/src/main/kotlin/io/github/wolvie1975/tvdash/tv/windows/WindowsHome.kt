@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -15,17 +16,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.wolvie1975.tvdash.bridge.ContinueItem
 import io.github.wolvie1975.tvdash.bridge.LibraryItem
 import io.github.wolvie1975.tvdash.bridge.PlexSession
+import io.github.wolvie1975.tvdash.data.StreamingApp
+import io.github.wolvie1975.tvdash.data.StreamingApps
 import io.github.wolvie1975.tvdash.phone.metro.BackdropImage
 import io.github.wolvie1975.tvdash.phone.metro.PosterImage
 
 @Composable
 internal fun WindowsHomePage(
+    displayId: Int,
     session: PlexSession?,
     titles: List<ContinueItem>,
     recentlyAdded: List<LibraryItem>,
@@ -36,6 +42,9 @@ internal fun WindowsHomePage(
     onPlay: (ContinueItem, Long) -> Unit,
     onOpenLibrary: () -> Unit
 ) {
+    val context = LocalContext.current
+    val appVersion by StreamingApps.lastUsedVersion.collectAsStateWithLifecycle()
+    val recentApps = remember(context, appVersion) { StreamingApps.ordered(context).take(4) }
     val ordered = remember(titles, unpluggedId) {
         if (unpluggedId != null) titles.sortedByDescending { it.id == unpluggedId } else titles
     }
@@ -174,17 +183,33 @@ internal fun WindowsHomePage(
                     }
                 }
 
-                // Column 3: Last used apps (2x2 placeholder until Milestone 10)
+                // Column 3: Last used apps (2x2 real launcher tiles)
                 Column(Modifier.weight(1.9f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     WinText("Last used", size = 19, color = Win.Sub, weight = FontWeight.Medium)
                     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            WinAppSlot("YouTube", Color(0xFFFFFFFF), Color(0xFFFF0000), Modifier.weight(1f).fillMaxHeight())
-                            WinAppSlot("YouTube TV", Color(0xFF0A0A0A), Color(0xFFFFFFFF), Modifier.weight(1f).fillMaxHeight())
+                            recentApps.getOrNull(0)?.let { app ->
+                                WinAppSlot(app, focusedKey == "ha:${app.id}", Modifier.weight(1f).fillMaxHeight(),
+                                    onFocus = { onFocusKey("ha:${app.id}") },
+                                    onClick = { StreamingApps.launchOnDisplay(context, app, displayId) })
+                            }
+                            recentApps.getOrNull(1)?.let { app ->
+                                WinAppSlot(app, focusedKey == "ha:${app.id}", Modifier.weight(1f).fillMaxHeight(),
+                                    onFocus = { onFocusKey("ha:${app.id}") },
+                                    onClick = { StreamingApps.launchOnDisplay(context, app, displayId) })
+                            }
                         }
                         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            WinAppSlot("Fubo", Color(0xFF172B59), Color(0xFFFA5D19), Modifier.weight(1f).fillMaxHeight())
-                            WinAppSlot("Apple TV", Color(0xFF0A0A0A), Color(0xFFFFFFFF), Modifier.weight(1f).fillMaxHeight())
+                            recentApps.getOrNull(2)?.let { app ->
+                                WinAppSlot(app, focusedKey == "ha:${app.id}", Modifier.weight(1f).fillMaxHeight(),
+                                    onFocus = { onFocusKey("ha:${app.id}") },
+                                    onClick = { StreamingApps.launchOnDisplay(context, app, displayId) })
+                            }
+                            recentApps.getOrNull(3)?.let { app ->
+                                WinAppSlot(app, focusedKey == "ha:${app.id}", Modifier.weight(1f).fillMaxHeight(),
+                                    onFocus = { onFocusKey("ha:${app.id}") },
+                                    onClick = { StreamingApps.launchOnDisplay(context, app, displayId) })
+                            }
                         }
                     }
                 }
@@ -274,12 +299,21 @@ private fun WinMediaCard(
 }
 
 @Composable
-private fun WinAppSlot(label: String, bg: Color, fg: Color, modifier: Modifier = Modifier) {
+private fun WinAppSlot(
+    app: StreamingApp,
+    focused: Boolean,
+    modifier: Modifier = Modifier,
+    onFocus: () -> Unit,
+    onClick: () -> Unit
+) {
     Box(
-        modifier.clip(RoundedCornerShape(10.dp)).background(bg),
+        modifier.clip(RoundedCornerShape(10.dp))
+            .background(app.bgColor)
+            .winFocusRing(focused, radiusDp = 10)
+            .winInteractive("ha:${app.id}", onFocus = onFocus, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        WinText(label, size = 16, color = fg, weight = FontWeight.Bold)
+        WinText(app.name, size = 16, color = app.fgColor, weight = FontWeight.Bold)
     }
 }
 

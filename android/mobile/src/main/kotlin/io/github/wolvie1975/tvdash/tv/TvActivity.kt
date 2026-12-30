@@ -398,6 +398,7 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController) {
                                 onBack = { popSub() }
                             )
                             TvSection.HOME -> WindowsHomePage(
+                                displayId = displayId,
                                 session = session,
                                 titles = titles,
                                 recentlyAdded = recentlyAdded,
@@ -410,6 +411,16 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController) {
                                     subStack.clear()
                                     section = TvSection.LIBRARY
                                 }
+                            )
+                            TvSection.APPS -> WindowsAppsPage(
+                                displayId = displayId,
+                                focusedKey = focusedKey,
+                                onFocusKey = { focusedKey = it }
+                            )
+                            TvSection.SPORTS -> WindowsSportsPage(
+                                displayId = displayId,
+                                focusedKey = focusedKey,
+                                onFocusKey = { focusedKey = it }
                             )
                             TvSection.LIBRARY -> WindowsLibraryPage(
                                 session = session,

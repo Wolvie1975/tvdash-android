@@ -62,6 +62,7 @@ internal fun UnderTvScreen(
     tvState: TvState.Connected,
     busy: Boolean = false,
     error: String? = null,
+    tvHiddenByApp: Boolean = false,
     onRetry: () -> Unit = {},
     onShowOnTv: () -> Unit
 ) {
@@ -179,6 +180,21 @@ internal fun UnderTvScreen(
                 SmallWindow(
                     title = dateLabel,
                     accent = blue,
+                    trailing = {
+                        Box(
+                            Modifier.clip(RoundedCornerShape(8.dp))
+                                .background(if (tvHiddenByApp) blue else Color(0x28FFFFFF))
+                                .clickable(role = Role.Button, onClick = onShowOnTv)
+                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                        ) {
+                            UnderText(
+                                "Show on TV",
+                                size = 13,
+                                color = if (tvHiddenByApp) Color(0xFF11151F) else ink,
+                                weight = FontWeight.SemiBold
+                            )
+                        }
+                    },
                     modifier = Modifier.weight(500f).fillMaxHeight()
                 ) {
                     Column(
@@ -273,8 +289,8 @@ internal fun UnderTvScreen(
             }
         }
 
-        // Ephemeral touch overlay (Play/Pause while playing, Show on TV / Retry when tapped).
-        if (showOverlay || server == null) {
+        // Ephemeral touch overlay (Play/Pause while playing, Retry when disconnected).
+        if ((showOverlay && isPlayingVideo) || server == null) {
             Row(
                 Modifier.align(Alignment.BottomEnd)
                     .padding(10.dp)
@@ -292,7 +308,6 @@ internal fun UnderTvScreen(
                 if (server == null) {
                     OverlayBtn("Retry Plex", blue, Color(0xFF11151F)) { onRetry() }
                 }
-                OverlayBtn("Show on TV", windowBg, ink) { onShowOnTv() }
             }
         }
     }
@@ -303,6 +318,7 @@ private fun SmallWindow(
     title: String,
     accent: Color,
     modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     Column(modifier.clip(RoundedCornerShape(16.dp)).background(windowBg)) {
@@ -312,10 +328,13 @@ private fun SmallWindow(
                 .background(accent.copy(alpha = 0.22f))
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Box(Modifier.size(12.dp).background(accent))
-            UnderText(title, size = 18, weight = FontWeight.SemiBold, maxLines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.size(12.dp).background(accent))
+                UnderText(title, size = 18, weight = FontWeight.SemiBold, maxLines = 1)
+            }
+            trailing?.invoke()
         }
         Box(Modifier.weight(1f).fillMaxWidth(), content = content)
     }

@@ -5,6 +5,21 @@ and [external-display test plan](android-test-app-spec.md).
 
 ## Resume here
 
+**Milestone 10 is built and verified on the Pixel + TV.** Added `<queries>`
+entries for all 11 streaming apps in `AndroidManifest.xml`,
+`StreamingApps.kt` (confirmed Pixel 11 package names, last-used tracking,
+Play Store fallback, and spec 9.3 watch-service priority rules),
+`WindowsApps.kt` (6×2 TV shelf with brand glow), `AppsScreen.kt` (Metro phone
+Apps with large last-used tile + 3-across grid), `WindowsSports.kt` and
+`ScoreboardScreen.kt` (date switcher + all 5 watch services launchable on TV;
+live scoreboard DB config lands in Milestone 12). Launching an external app on
+the TV pauses playback and dismisses `TvPresentation`; **`Show on TV`** is
+integrated beside the date on `UnderTvScreen.kt` and sends
+`KEYCODE_MEDIA_STOP` + `AUDIOFOCUS_GAIN` to stop external media. Wired `Apps`,
+`Sports`, and real `Last used` 2×2 launcher tiles on TV **Home**. On
+2026-12-30, Jason confirmed Milestone 10 works. Next: **Milestone 11**
+(Texts and calls on both).
+
 **Milestone 9 is built and verified on the Pixel + TV.** Added `tvdash-widgets`
 and `reqwest` to `crates/mobile/Cargo.toml` and exported `geocode_place`,
 `fetch_weather` (Open-Meteo), `fetch_alerts` (NWS), and `fetch_leaf_charge`

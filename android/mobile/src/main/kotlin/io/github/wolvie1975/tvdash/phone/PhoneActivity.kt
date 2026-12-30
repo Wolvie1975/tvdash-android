@@ -8,11 +8,15 @@ import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Rational
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -70,6 +74,7 @@ class PhoneActivity : ComponentActivity() {
     private var hasLocalAccess by mutableStateOf(false)
     private var serviceStarted = false
     private var isInPip by mutableStateOf(false)
+    private var tvHiddenByApp by mutableStateOf(false)
     private var tvOffSecondsLeft by mutableStateOf<Int?>(null)
     private var tvOffJob: Job? = null
     private var presentation: TvPresentation? = null
@@ -84,6 +89,11 @@ class PhoneActivity : ComponentActivity() {
         DisplayWatcher.start(this)
         InfoStore.init(this)
         ensurePlaybackService()
+        io.github.wolvie1975.tvdash.data.StreamingApps.onLaunchedOnTv = {
+            PlaybackService.pauseAndSave()
+            tvHiddenByApp = true
+            dismissPresentation()
+        }
         model = ViewModelProvider(this)[PhoneModel::class.java]
         lifecycleScope.launch {
             while (true) {
@@ -185,6 +195,7 @@ class PhoneActivity : ComponentActivity() {
                     tvState = connected,
                     busy = model.busy,
                     error = model.error,
+                    tvHiddenByApp = tvHiddenByApp,
                     onRetry = model::retry,
                     onShowOnTv = ::showOnTv
                 )
@@ -329,7 +340,7 @@ class PhoneActivity : ComponentActivity() {
                                     onBack = ::pop,
                                     onExit = ::exitApp
                                 )
-                                PhoneRoute.Apps -> AppsPlaceholderScreen(::pop, ::exitApp)
+                                PhoneRoute.Apps -> AppsScreen(::pop, ::exitApp)
                                 PhoneRoute.Info -> InformationScreen(::pop, ::exitApp)
                                 PhoneRoute.Settings -> SettingsScreen(
                                     serverName = model.serverName,
@@ -414,6 +425,7 @@ class PhoneActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        io.github.wolvie1975.tvdash.data.StreamingApps.onLaunchedOnTv = null
         cancelTvOffCountdown()
         dismissPresentation()
         super.onDestroy()
@@ -433,12 +445,34 @@ class PhoneActivity : ComponentActivity() {
     private fun showOnTv() {
         val tv = DisplayWatcher.externalDisplay() ?: return
         if (presentation?.display?.displayId == tv.displayId && presentation?.isShowing == true) return
+        if (tvHiddenByApp) stopExternalMedia()
         dismissPresentation()
         runCatching {
             TvPresentation(this, tv).also {
                 it.show()
                 presentation = it
+                tvHiddenByApp = false
             }
+        }
+    }
+
+    /** Android doesn't let regular apps force-stop other apps, so stop/pause their media cleanly. */
+    private fun stopExternalMedia() {
+        runCatching {
+            val audio = getSystemService(AudioManager::class.java) ?: return
+            val down = KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_STOP)
+            val up = KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_STOP)
+            audio.dispatchMediaKeyEvent(down)
+            audio.dispatchMediaKeyEvent(up)
+            val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+                        .build()
+                )
+                .build()
+            audio.requestAudioFocus(focus)
         }
     }
 
