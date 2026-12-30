@@ -26,8 +26,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.wolvie1975.tvdash.bridge.ContinueItem
+import io.github.wolvie1975.tvdash.data.InfoStore
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 @Composable
 internal fun WindowsNavBar(
@@ -42,6 +45,8 @@ internal fun WindowsNavBar(
 ) {
     var previewSection by remember { mutableStateOf<TvSection?>(null) }
     var dismissedPreview by remember { mutableStateOf<TvSection?>(null) }
+    val weather by InfoStore.weather.collectAsStateWithLifecycle()
+    val leaf by InfoStore.leaf.collectAsStateWithLifecycle()
 
     LaunchedEffect(focusedNavKey, allSectionsOpen, activeSection) {
         val sec = TvSection.entries.firstOrNull { "nav:${it.key}" == focusedNavKey }
@@ -149,8 +154,25 @@ internal fun WindowsNavBar(
                 }
             }
 
-            // Right: Clock ring
-            ClockRing(clock = clock, diameterDp = 80)
+            // Right: weather + optional Leaf + Clock ring
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                val w = weather
+                val l = leaf
+                if (w != null || (l != null && l.charging)) {
+                    Column(horizontalAlignment = Alignment.End) {
+                        if (w != null) {
+                            WinText("${w.temperature.roundToInt()}° ${w.condition.lowercase()}", size = 18, color = Win.Sub)
+                        }
+                        if (l != null && l.charging) {
+                            WinText("Leaf ${l.startPct}%", size = 16, color = Win.Good, weight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                val ringProgress = if (l != null && l.charging) {
+                    (l.startPct.toFloat() / l.targetPct.coerceAtLeast(1u).toFloat()).coerceIn(0f, 1f)
+                } else 0f
+                ClockRing(clock = clock, diameterDp = 80, progress = ringProgress, ringColor = Win.Good)
+            }
         }
 
         // Non-focusable preview dropdown under hovered/focused nav item.

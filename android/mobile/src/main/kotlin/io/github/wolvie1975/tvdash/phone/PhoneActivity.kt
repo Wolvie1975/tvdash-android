@@ -37,6 +37,7 @@ import io.github.wolvie1975.tvdash.bridge.ContinueItem
 import io.github.wolvie1975.tvdash.bridge.LibraryItem
 import io.github.wolvie1975.tvdash.bridge.LibrarySection
 import io.github.wolvie1975.tvdash.bridge.SeasonRecord
+import io.github.wolvie1975.tvdash.data.InfoStore
 import io.github.wolvie1975.tvdash.display.DisplayWatcher
 import io.github.wolvie1975.tvdash.display.TvState
 import io.github.wolvie1975.tvdash.phone.metro.*
@@ -81,8 +82,15 @@ class PhoneActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DisplayWatcher.start(this)
+        InfoStore.init(this)
         ensurePlaybackService()
         model = ViewModelProvider(this)[PhoneModel::class.java]
+        lifecycleScope.launch {
+            while (true) {
+                InfoStore.refresh()
+                delay(10 * 60 * 1000L)
+            }
+        }
 
         setContent {
             val tvState by DisplayWatcher.state.collectAsStateWithLifecycle()
@@ -322,7 +330,7 @@ class PhoneActivity : ComponentActivity() {
                                     onExit = ::exitApp
                                 )
                                 PhoneRoute.Apps -> AppsPlaceholderScreen(::pop, ::exitApp)
-                                PhoneRoute.Info -> InfoPlaceholderScreen(::pop, ::exitApp)
+                                PhoneRoute.Info -> InformationScreen(::pop, ::exitApp)
                                 PhoneRoute.Settings -> SettingsScreen(
                                     serverName = model.serverName,
                                     onRefresh = {

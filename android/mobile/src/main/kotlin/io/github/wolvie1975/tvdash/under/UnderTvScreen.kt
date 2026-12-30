@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import io.github.wolvie1975.tvdash.R
+import io.github.wolvie1975.tvdash.data.InfoStore
 import io.github.wolvie1975.tvdash.display.TvState
 import io.github.wolvie1975.tvdash.playback.PlaybackService
 import kotlinx.coroutines.delay
@@ -31,6 +32,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 private val bg = Color(0xFF0B1020)
 private val windowBg = Color(0xFF222735)
@@ -68,6 +70,8 @@ internal fun UnderTvScreen(
     val position by PlaybackService.positionMs.collectAsStateWithLifecycle()
     val duration by PlaybackService.durationMs.collectAsStateWithLifecycle()
     val server by PlaybackService.serverName.collectAsStateWithLifecycle()
+    val weather by InfoStore.weather.collectAsStateWithLifecycle()
+    val leaf by InfoStore.leaf.collectAsStateWithLifecycle()
 
     var clock by remember { mutableStateOf(LocalTime.now().format(clockFmt)) }
     var dateLabel by remember { mutableStateOf(LocalDate.now().format(dateFmt)) }
@@ -222,23 +226,48 @@ internal fun UnderTvScreen(
                             Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp),
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
-                            UnderText("--°", size = 64, weight = FontWeight.Light, lineHeight = 64)
-                            UnderText("arrives in Milestone 9", size = 14, color = muted)
+                            UnderText(
+                                weather?.let { "${it.temperature.roundToInt()}°" } ?: "--°",
+                                size = 56,
+                                weight = FontWeight.Light,
+                                lineHeight = 58
+                            )
+                            UnderText(
+                                weather?.condition?.lowercase(Locale.US) ?: "weather loading",
+                                size = 15,
+                                color = sub
+                            )
                         }
                     }
                 }
 
+                val l = leaf
+                val isCharging = l != null && l.charging
                 SmallWindow(
-                    title = "Leaf",
-                    accent = green,
+                    title = if (isCharging) "Leaf" else "Tonight",
+                    accent = if (isCharging) green else teal,
                     modifier = Modifier.weight(1f).fillMaxWidth()
                 ) {
                     Column(
                         Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        UnderText("–", size = 54, weight = FontWeight.Light, lineHeight = 54)
-                        UnderText("charging info in M9", size = 14, color = muted)
+                        if (isCharging && l != null) {
+                            UnderText("${l.startPct}%", size = 54, weight = FontWeight.Light, lineHeight = 54, color = green)
+                            UnderText("${l.targetPct}% by ${InfoStore.formatStopTime(l.stopAtEpochSecs)}", size = 14, color = sub)
+                        } else {
+                            UnderText(
+                                weather?.low?.let { "Low ${it.roundToInt()}°" } ?: "--°",
+                                size = 40,
+                                weight = FontWeight.Light,
+                                lineHeight = 44
+                            )
+                            UnderText(
+                                weather?.hourly?.firstOrNull()?.let { "${it.precipPct}% rain next hr" } ?: "weather later",
+                                size = 14,
+                                color = muted
+                            )
+                        }
                     }
                 }
             }

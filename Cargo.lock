@@ -2900,11 +2900,13 @@ name = "tvdash-mobile"
 version = "0.1.0"
 dependencies = [
  "jni",
+ "reqwest",
  "rustls-platform-verifier",
  "thiserror 2.0.21",
  "tokio",
  "tvdash-core",
  "tvdash-media",
+ "tvdash-widgets",
  "uniffi",
 ]
 

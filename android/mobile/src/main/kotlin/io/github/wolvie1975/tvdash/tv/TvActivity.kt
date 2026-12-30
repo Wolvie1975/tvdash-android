@@ -424,6 +424,10 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController) {
                                 onOpenItem = ::openItem,
                                 onPlayEpisode = ::startPlay
                             )
+                            TvSection.INFO -> WindowsInformationPage(
+                                focusedKey = focusedKey,
+                                onFocusKey = { focusedKey = it }
+                            )
                             TvSection.COLLECTIONS -> WindowsCollectionsPage(
                                 session = session,
                                 sections = sections,

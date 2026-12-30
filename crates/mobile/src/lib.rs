@@ -3,11 +3,13 @@
 use std::sync::{Arc, LazyLock};
 
 use tokio::runtime::{Builder, Runtime};
+use tvdash_core::config::Units;
 use tvdash_core::models::{LibrarySort, MediaItem, MediaKind};
 use tvdash_media::plex::{
     DEFAULT_ACCOUNT_URL, PlexAccount, PlexClient, StreamRequestCaps,
 };
 use tvdash_media::{MediaError, MediaSource, PlayState};
+use tvdash_widgets::{my_dashboard, nws, weather};
 
 uniffi::setup_scaffolding!();
 
@@ -208,6 +210,172 @@ fn to_library_item(item: MediaItem) -> LibraryItem {
         backdrop: item.extra.art,
         summary: item.summary,
         watched,
+    }
+}
+
+#[derive(uniffi::Record)]
+pub struct HourForecast {
+    pub hour_label: String,
+    pub temp: f64,
+    pub code: u8,
+    pub precip_pct: u8,
+}
+
+#[derive(uniffi::Record)]
+pub struct DayForecast {
+    pub date_iso: String,
+    pub high: f64,
+    pub low: f64,
+    pub code: u8,
+    pub precip_pct: u8,
+}
+
+#[derive(uniffi::Record)]
+pub struct WeatherInfo {
+    pub temperature: f64,
+    pub feels_like: Option<f64>,
+    pub condition: String,
+    pub high: Option<f64>,
+    pub low: Option<f64>,
+    pub wind: Option<f64>,
+    pub humidity: Option<u8>,
+    pub hourly: Vec<HourForecast>,
+    pub daily: Vec<DayForecast>,
+}
+
+#[derive(uniffi::Record)]
+pub struct AlertInfo {
+    pub event: String,
+    pub headline: String,
+    pub severity: String,
+    pub description: String,
+}
+
+#[derive(uniffi::Record)]
+pub struct LeafChargeInfo {
+    pub target_pct: u8,
+    pub charging: bool,
+    pub start_pct: u8,
+    pub minutes_left: i64,
+    pub stop_at_epoch_secs: i64,
+    pub band_label: String,
+}
+
+#[derive(uniffi::Record)]
+pub struct PlaceInfo {
+    pub label: String,
+    pub latitude: f64,
+    pub longitude: f64,
+    pub timezone: String,
+}
+
+fn widget_client() -> Result<reqwest::Client, BridgeError> {
+    reqwest::Client::builder()
+        .connect_timeout(std::time::Duration::from_secs(5))
+        .timeout(std::time::Duration::from_secs(15))
+        .user_agent("tvdash-android/0.1.0")
+        .build()
+        .map_err(|_| BridgeError::Unavailable)
+}
+
+#[uniffi::export]
+pub fn geocode_place(query: String) -> Result<Vec<PlaceInfo>, BridgeError> {
+    let http = widget_client()?;
+    let places = runtime()?
+        .block_on(weather::geocode(&http, weather::GEOCODING_BASE, &query))
+        .map_err(|_| BridgeError::Unreachable)?;
+    Ok(places
+        .into_iter()
+        .map(|p| PlaceInfo {
+            label: p.label,
+            latitude: p.latitude,
+            longitude: p.longitude,
+            timezone: p.timezone,
+        })
+        .collect())
+}
+
+#[uniffi::export]
+pub fn fetch_weather(lat: f64, lon: f64, timezone: String) -> Result<WeatherInfo, BridgeError> {
+    let http = widget_client()?;
+    let w = runtime()?
+        .block_on(weather::fetch(&http, weather::DEFAULT_BASE, (lat, lon), Units::Fahrenheit, &timezone))
+        .map_err(|_| BridgeError::Unreachable)?;
+    Ok(WeatherInfo {
+        temperature: w.temperature,
+        feels_like: w.feels_like,
+        condition: w.condition,
+        high: w.high,
+        low: w.low,
+        wind: w.wind,
+        humidity: w.humidity,
+        hourly: w
+            .hourly
+            .into_iter()
+            .take(24)
+            .map(|h| HourForecast {
+                hour_label: h.at.format("%-I %p").to_string(),
+                temp: h.temp,
+                code: h.code,
+                precip_pct: h.precip_pct.unwrap_or(0),
+            })
+            .collect(),
+        daily: w
+            .daily
+            .into_iter()
+            .take(6)
+            .map(|d| DayForecast {
+                date_iso: d.date.format("%Y-%m-%d").to_string(),
+                high: d.high,
+                low: d.low,
+                code: d.code,
+                precip_pct: d.precip_pct.unwrap_or(0),
+            })
+            .collect(),
+    })
+}
+
+#[uniffi::export]
+pub fn fetch_alerts(lat: f64, lon: f64, contact: String) -> Result<Vec<AlertInfo>, BridgeError> {
+    let http = widget_client()?;
+    let alerts = runtime()?
+        .block_on(nws::fetch(&http, nws::DEFAULT_BASE, (lat, lon), &contact))
+        .map_err(|_| BridgeError::Unreachable)?;
+    Ok(alerts
+        .into_iter()
+        .map(|a| AlertInfo {
+            event: a.event,
+            headline: a.headline.unwrap_or_default(),
+            severity: a.severity,
+            description: a.description.unwrap_or_default(),
+        })
+        .collect())
+}
+
+#[uniffi::export]
+pub fn fetch_leaf_charge(base_url: String) -> Result<LeafChargeInfo, BridgeError> {
+    let http = widget_client()?;
+    let info = runtime()?
+        .block_on(my_dashboard::fetch_charge(&http, &base_url))
+        .map_err(|_| BridgeError::Unreachable)?;
+    if let Some(s) = info.session {
+        Ok(LeafChargeInfo {
+            target_pct: info.target_pct,
+            charging: true,
+            start_pct: s.start_pct,
+            minutes_left: s.minutes,
+            stop_at_epoch_secs: s.stop_at.timestamp(),
+            band_label: s.band.label().to_owned(),
+        })
+    } else {
+        Ok(LeafChargeInfo {
+            target_pct: info.target_pct,
+            charging: false,
+            start_pct: 0,
+            minutes_left: 0,
+            stop_at_epoch_secs: 0,
+            band_label: String::new(),
+        })
     }
 }
 

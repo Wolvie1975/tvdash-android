@@ -19,10 +19,12 @@ path = "src/bin/bindgen.rs"
 required-features = ["bindgen"]
 
 [dependencies]
+reqwest.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tvdash-core.workspace = true
 tvdash-media.workspace = true
+tvdash-widgets.workspace = true
 uniffi = "0.31"
 
 [target.'cfg(target_os = "android")'.dependencies]

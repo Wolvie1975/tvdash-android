@@ -5,6 +5,18 @@ and [external-display test plan](android-test-app-spec.md).
 
 ## Resume here
 
+**Milestone 9 is built and verified on the Pixel + TV.** Added `tvdash-widgets`
+and `reqwest` to `crates/mobile/Cargo.toml` and exported `geocode_place`,
+`fetch_weather` (Open-Meteo), `fetch_alerts` (NWS), and `fetch_leaf_charge`
+(`my_dashboard`). Added shared `InfoStore.kt` (10 min refresh from
+`PhoneActivity`), `WindowsInformation.kt` (advisory banner, headline,
+temperature/rain chart with dotted now line, hourly boxes, 5-day strip, and
+`Leaf · charging` ring/alarm window), `InformationScreen.kt` (Metro phone info
+with `check now` and `alarm on/off`), and wired live weather + Leaf into the
+TV top nav bar and `UnderTvScreen.kt` (showing `Tonight` when Leaf is not
+charging). On 2026-12-30, Jason confirmed Milestone 9 looks good. Next:
+**Milestone 10** (Apps and Sports on both, watch buttons).
+
 **Milestone 8 is built and verified on the Pixel + TV.** Rebuilt
 `UnderTvScreen.kt` as the sideways **small windows** display (spec 7):
 large `Now playing` (138 sp minutes left, end time / paused, title, bar) or
