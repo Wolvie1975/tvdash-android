@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Overrides rustls-platform-verifier's default config, which sets
+         cleartextTrafficPermitted="false" and overrides usesCleartextTraffic.
+         Rust enforces HTTPS for remote and relay Plex connections; plain HTTP
+         is used only for local LAN IP fallback when *.plex.direct DNS is blocked. -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

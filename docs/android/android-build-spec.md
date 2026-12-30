@@ -73,7 +73,7 @@ Don't start this spec until `docs/android-test-results.md` exists. It decides ho
 ### 1.1 Layout
 
 ```text
-android/app/src/main/kotlin/io/github/wolvie1975/tvdash/
+android/mobile/src/main/kotlin/io/github/wolvie1975/tvdash/
   playback/   PlaybackService, stream choice, progress reports
   display/    DisplayWatcher, TvState
   data/       repositories over the Rust bridge, settings
@@ -150,7 +150,7 @@ The "unplugged · paused" label goes away once the video is resumed, or after 12
 
 ### 2.3 Keyboard and mouse (TV)
 
-Everything works with either one alone.
+Jason primarily uses the mouse on the TV. Design and test mouse navigation first. Every action must remain accessible with either the mouse alone or the keyboard alone.
 
 - **Hover is focus.** Moving the mouse over something selects it. Clicking is the same as Enter.
 - Hide the mouse pointer after 3 seconds without movement.
@@ -924,16 +924,28 @@ Stop after each one. Jason tests a **release** build.
 | 13 | Widget, both screensavers | Resizing switches between wide and tall, and resume starts the right video. The TV's screensaver runs all night without a frozen picture, and the phone's shows while charging with tvdash closed |
 | 14 | Openings, icon, first run, missing states, signed build | A clean install needs no help from a computer |
 
-### Commands for Jason
+### Milestone 1 build and test
+
+The production app is the Gradle `:mobile` module. The hardware test app remains
+in `:app` so both can be installed on the same Pixel.
+
+Run from the repository root, one build at a time. The bridge script runs the
+ARM64 Rust build and the host UniFFI generator in memory-capped scopes.
+It puts the generated Kotlin and ARM64 library under the production module’s
+ignored build directory. The first run also updates `Cargo.lock`.
 
 ```bash
-cargo test -j 1 -p tvdash-mobile        # only this crate
-cd crates/mobile && cargo ndk -t arm64-v8a -P 37 -o ../../android/app/src/main/jniLibs build --release
-cd ../../android && ./gradlew assembleRelease
-adb install -r app/build/outputs/apk/release/app-release.apk
+bash scripts/build-mobile-bridge.sh
+source scripts/android-env.sh
+android/gradlew -p android :mobile:assembleRelease
+adb install -r android/mobile/build/outputs/apk/release/mobile-release.apk
 ```
 
-Put the memory limits from `GEMINI.md` in front of the Cargo commands. Run one build at a time, and close other tvdash builds first. Memory is tight on this machine.
+Open **tvdash** on the Pixel. Allow local network access, link the displayed
+code at `plex.tv/link`, then select a Direct Play title in **Continue Watching**.
+Play long enough to make progress, pause, and reopen the app. Select the same
+title and compare the resume time. The server must provide a reachable HTTPS
+connection. The release is signed with the local debug key for phone testing.
 
 ---
 

@@ -21,13 +21,18 @@ pub const DEFAULT_ACCOUNT_URL: &str = "https://plex.tv";
 const DEVICE_NAME: &str = "tv-laptop";
 
 fn identify(rb: RequestBuilder, client_id: &str, token: Option<&str>) -> RequestBuilder {
+    let (platform, device) = if cfg!(target_os = "android") {
+        ("Android", "tvdash Android")
+    } else {
+        ("Linux", DEVICE_NAME)
+    };
     let rb = rb
         .header("Accept", "application/json")
         .header("X-Plex-Product", PRODUCT)
         .header("X-Plex-Version", tvdash_core::APP_VERSION)
         .header("X-Plex-Client-Identifier", client_id)
-        .header("X-Plex-Device-Name", DEVICE_NAME)
-        .header("X-Plex-Platform", "Linux");
+        .header("X-Plex-Device-Name", device)
+        .header("X-Plex-Platform", platform);
     match token {
         Some(t) => rb.header("X-Plex-Token", t),
         None => rb,
@@ -103,6 +108,16 @@ impl PlexAccount {
     /// Find the account's media servers and pick a reachable connection on one.
     /// Owned servers first; per server: local → remote → relay.
     pub async fn discover(&self, token: &str) -> Result<DiscoveredServer> {
+        self.discover_with_policy(token, false).await
+    }
+
+    /// Android uses HTTPS for remote and relay connections, with plain HTTP
+    /// fallback for local LAN IPs when `*.plex.direct` is blocked by DNS.
+    pub async fn discover_secure(&self, token: &str) -> Result<DiscoveredServer> {
+        self.discover_with_policy(token, true).await
+    }
+
+    async fn discover_with_policy(&self, token: &str, https_only: bool) -> Result<DiscoveredServer> {
         let rb = self
             .request(Method::GET, "/api/v2/resources", Some(token))
             .query(&[("includeHttps", "1"), ("includeRelay", "1")]);
@@ -115,6 +130,9 @@ impl PlexAccount {
         for res in resources {
             let server_token = res.access_token.clone().unwrap_or_else(|| token.to_owned());
             for uri in res.candidate_uris() {
+                if https_only && !uri.starts_with("https://") && !is_local_http(&uri) {
+                    continue;
+                }
                 debug!(server = %res.name, %uri, "trying Plex connection");
                 match self.reachable(&uri, &server_token).await {
                     Ok(()) => {
@@ -179,6 +197,25 @@ struct Connection {
     port: u16,
     local: bool,
     relay: bool,
+}
+
+/// Allow plain HTTP only for local private/link-local LAN IPs when `*.plex.direct` DNS is blocked.
+fn is_local_http(uri: &str) -> bool {
+    let Ok(url) = reqwest::Url::parse(uri) else {
+        return false;
+    };
+    if url.scheme() != "http" {
+        return false;
+    }
+    let Some(host) = url.host_str() else {
+        return false;
+    };
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    match host.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(ip)) => ip.is_private() || ip.is_loopback() || ip.is_link_local(),
+        Ok(std::net::IpAddr::V6(ip)) => ip.is_loopback() || ip.is_unique_local() || ip.is_unicast_link_local(),
+        Err(_) => false,
+    }
 }
 
 /// reqwest's top-level message hides the cause ("error sending request");
@@ -1199,8 +1236,23 @@ impl MediaSource for PlexClient {
     }
 
     async fn stream_url(&self, item: &MediaItem) -> Result<String> {
+        let endpoint = self.direct_stream_endpoint(&item.id).await?;
+        let mut url = reqwest::Url::parse(&endpoint)
+            .map_err(|_| MediaError::Protocol("invalid Plex media URL".into()))?;
+        url.query_pairs_mut().append_pair("X-Plex-Token", &self.token);
+        Ok(url.into())
+    }
+
+    async fn report_progress(&self, item: &MediaItem, pos_ms: u64, state: PlayState) -> Result<()> {
+        self.report_item_progress(&item.id, pos_ms, item.duration_ms, state).await
+    }
+}
+
+impl PlexClient {
+    /// Direct Play endpoint. The caller supplies the Plex token as a header.
+    pub async fn direct_stream_endpoint(&self, rating_key: &str) -> Result<String> {
         // Rows don't carry part keys; look the item up for its first file.
-        let meta = self.metadata(&format!("/library/metadata/{}", item.id), &[], "item").await?;
+        let meta = self.metadata(&format!("/library/metadata/{rating_key}"), &[], "item").await?;
         let key = meta
             .into_iter()
             .flat_map(|m| m.media)
@@ -1208,22 +1260,27 @@ impl MediaSource for PlexClient {
             .map(|p| p.key)
             .find(|k| !k.is_empty())
             .ok_or_else(|| MediaError::Protocol("item has no playable file".into()))?;
-        Ok(format!("{}{key}?X-Plex-Token={}", self.base, self.token))
+        if !key.starts_with('/') || key.starts_with("//") || key.contains('\\') {
+            return Err(MediaError::Protocol("expected a server-relative media path".into()));
+        }
+        Ok(format!("{}{key}", self.base))
     }
 
-    async fn report_progress(&self, item: &MediaItem, pos_ms: u64, state: PlayState) -> Result<()> {
+    pub async fn report_item_progress(
+        &self, rating_key: &str, pos_ms: u64, duration_ms: Option<u64>, state: PlayState,
+    ) -> Result<()> {
         let state = match state {
             PlayState::Playing => "playing",
             PlayState::Paused => "paused",
             PlayState::Stopped => "stopped",
         };
         let mut q = vec![
-            ("ratingKey", item.id.clone()),
-            ("key", format!("/library/metadata/{}", item.id)),
+            ("ratingKey", rating_key.to_owned()),
+            ("key", format!("/library/metadata/{rating_key}")),
             ("state", state.to_owned()),
             ("time", pos_ms.to_string()),
         ];
-        if let Some(d) = item.duration_ms {
+        if let Some(d) = duration_ms {
             q.push(("duration", d.to_string()));
         }
         send(self.request(Method::GET, "/:/timeline").query(&q), "progress").await?;

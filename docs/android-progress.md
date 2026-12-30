@@ -1,9 +1,78 @@
 # Android development progress
 
-Updated 2026-12-28. The project moved out of the `tvdash` repo on 2026-12-27. Earlier commits named below are in that repo. See the [build spec](android/android-build-spec.md)
+Updated 2026-12-29. The project moved out of the `tvdash` repo on 2026-12-27. Earlier commits named below are in that repo. See the [build spec](android/android-build-spec.md)
 and [external-display test plan](android-test-app-spec.md).
 
 ## Resume here
+
+**Milestone 1 is complete and verified on the Pixel.** Jason built the ARM64
+Rust library and generated the UniFFI Kotlin bindings. Gradle compiled the real
+bindings and assembled the signed ARM64 release. The Pixel accepted the APK
+and started `io.github.wolvie1975.tvdash`. Jason granted local network access
+and linked Plex at `plex.tv/link` using a computer browser. The phone's
+browser had handed the link off to the Plex app. The production app then showed
+Continue Watching with six visible resume indicators. The initial HTTP 500 on
+Direct Play was traced to `discover_secure` skipping the local LAN HTTP
+fallback (`http://192.168.1.100:32400`) and falling through to Plex Relay
+(`104-237-133-7.<hash>.plex.direct:8443`). Allowing private/link-local LAN
+HTTP fallback in `crates/media/src/plex.rs`, removing the global `https_only`
+flag in `crates/media/src/lib.rs`, and overriding
+`rustls-platform-verifier`'s `network_security_config.xml` (which had
+`cleartextTrafficPermitted="false"`) resolved the issue: Jason confirmed the
+previously failing title (`/library/parts/42768/1753583438/file.mp4`) plays
+directly over `192.168.1.100:32400`. Temporary logging was removed from
+`PhonePlayback.kt`. On 2026-12-29, Jason rebuilt/installed the cleaned release
+and confirmed resume across pause and reopen. The hardware test app remains in
+`:app`.
+See [the Milestone 1 build and test instructions](android/android-build-spec.md#milestone-1-build-and-test).
+
+**Step 8 is installed and hardware-tested.** The signed release
+from commit `82df8ba` built and opened on the Pixel 11 over wireless ADB.
+Android found the listener service, and Google Messages and Google Phone were
+the default apps. Open **Test menu → Texts and calls**. Enable notification
+access and verify the counts by receiving texts and a missed call, then reading
+a chat. The counts reflect active notifications. Enable **Display over other
+apps** separately to test the timed TV label over YouTube TV and Netflix.
+Notification access and the initial listener snapshot were verified. Receipt raised the count. **Clear
+notifications** dismissed the Messages record after it was no longer a
+conversation bubble and the count returned to zero. A later two-chat test confirmed the total of four and that the count dropped after reading one chat. The missed-call test
+raised the counter to one, then to two when Google Phone posted an older
+missed call as well. Jason confirmed the expected caller name was displayed.
+**Clear notifications** dismissed both missed-call records. The count returned
+to zero and the caller name disappeared. The TV label appeared over YouTube
+after closing the Android Settings window on the Vizio. It also appeared over
+Apple TV, and Jason confirmed playback stayed smooth during the label. YouTube TV
+and Netflix both passed the timed overlay check without interrupting playback. The installed update adds a direct
+shortcut to the default Messages app’s bubble settings and an opt-in Messenger
+counter. Facebook Messenger is installed on the Pixel. Jason confirmed that receiving
+a message raised its count and reading it lowered the count.
+See the [external-display test spec](android-test-app-spec.md#6-tests).
+
+**Step 7.** Commit `d0f83a7` added the **Test menu → Other apps**
+page for opening installed apps and web links on the phone or TV. Launching on the
+TV pauses the test video and clears its window. **Show on TV** restores the test
+screen.
+
+**Preferred setup.** Use **Desktop + Presentation** for the Vizio, with the
+mouse as the primary input. **Show on TV** is an accepted manual start when
+needed. Select **external audio** on the Pixel if media plays through the phone
+speaker.
+
+**Verified.** The ten-minute 1080p/60 Hz playback test passed. Five Desktop
+reconnects kept the same app process, and the TV first frame was within 8 ms of
+the saved position each time. YouTube TV opened the intended channel from a
+copied link on the Vizio. YouTube TV, YouTube, Netflix and Disney+ all had
+verified HDMI audio.
+
+**Picture exceptions.** Turning off **HDR Playback** in the Netflix app
+improved its washed-out picture. Disney+ showed artifacts in *Captain America:
+Civil War* in Desktop mode. The same scene looked clean on the Pixel and on the
+Vizio in Mirror mode. The underlying causes remain open.
+
+**Checks still open.** Exact phone-side handoff timing was unavailable for
+some reconnects. Physical keyboard focus, active-playback reconnect in Mirror
+mode, and full per-app picture, sound and input checks remain open. See the
+[hardware test log](android-test-results.md#streaming-app-test-summary).
 
 **Phase 0** — On 2026-12-28, all 15 host checks and three device checks passed over USB.
 The rebuilt smoke APK installed and launched on the Pixel 11. A screen capture confirmed
@@ -14,7 +83,7 @@ Wireless ADB was verified by reading the Pixel 11 model over Wi-Fi. Phase 0 is c
 
 ## External display test app
 
-Jason accepts manual dual-screen startup after connecting a monitor. Automatic opening remains optional. Next, test Desktop with Presentation and **Show on TV** on the phone. Verify mouse clicks and keyboard control on the TV. The five reconnect cycles can include manual startup.
+Jason accepts manual dual-screen startup after connecting a monitor. Automatic opening remains optional. Desktop with Presentation is preferred for mouse use. Use **Show on TV** when needed.
 
 - [x] Step 1. Build and install the separate `tvdash test` project over Wi-Fi.
 - [x] Step 2. Build the phone player with one Media3 playback service.
@@ -27,12 +96,28 @@ Jason accepts manual dual-screen startup after connecting a monitor. Automatic o
 - [x] Desktop automatic reconnect failed on display 8. A phone tap and a separate display wake restored the test picture.
 - [x] Jason confirmed Mirror mode with separate screens. Display 11 opened on attempt 1 with the TV on and the phone counter advancing.
 - [ ] Check Mirror reconnection during active playback.
-- [ ] Step 4. Retest unplug and reconnect with Presentation. Compare positions and verify the player count across five cycles.
+- [x] Step 4. Observe five Desktop reconnects with Presentation and the same app process. Each TV first frame was within 8 ms of the saved position.
+- [ ] Verify exact TV-to-phone positions across repeated cycles if needed. Some earlier unplug events rolled out of logcat.
 - [x] Added the Presentation option early because Android blocked Activity launches on reconnect. The Pixel has Presentation selected. See [test observations](android-test-results.md).
 - [x] Step 5. Install TV controls and check mouse clicks and keys via ADB on Desktop.
-- [ ] Verify physical mouse hover, keyboard input and focus after touching the phone.
-- [ ] Resolve mouse routing. Mirror sent the pointer to the phone while the video was on the TV. Desktop routed the pointer to the Vizio.
-- [ ] Run the full ten-minute playback test.
+- [x] Jason confirmed the physical mouse worked well with Desktop and Presentation.
+- [x] TV controls hid during playback. Tapping the phone had no visible effect. The TV received the next mouse press and regained focus, then Pause worked.
+- [x] After tapping the phone, the first TV click on Pause worked without a separate focus click.
+- [x] Jason confirmed that moving the mouse revealed the controls before clicking Pause.
+- [ ] Verify keyboard navigation and focus after touching the phone.
+- [x] Prefer Desktop for mouse use. Mirror routed the pointer to the phone.
+- [x] Run the ten-minute playback test and record playback, battery and phone counter readings.
+- [x] Jason confirmed smooth video and no audio dropouts during the ten-minute run.
+- [x] Step 7. Build and install the **Other apps** page and verify launcher entries for all seven catalog apps.
+- [x] Open the intended YouTube TV channel on the Vizio from a copied link.
+- [ ] Complete the per-app hardware checks in the streaming test summary.
+- [x] Step 8. Implement and install the text, missed-call and TV label test page.
+- [x] Verify notification access, text receipt, missed calls and notification dismissal.
+- [x] Verify the timed TV label over YouTube TV and Netflix during continued playback.
+- [x] Confirm Google Messages opens on the Vizio and accepts physical keyboard input. The incoming call alerted on the Pixel by vibration in one test and by audible ringtone in a later test.
+- [x] Verify the ringtone and answered-call audio through the Pixel. Selecting **Speaker** made the caller audible with the Vizio connected.
+- [x] Jason confirmed the four-text total across two Google Messages chats and the drop after reading one chat.
+- [x] Jason confirmed playback stopped during the combined TV-off and lock-screen test and resumed at the same position. Independent timing and power-state measurements remain open.
 
 The wireless launch logged the built-in display, `player created 1` and `video 1920x1080`.
 
