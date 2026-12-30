@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Left main window (tvdash media) -->
+    <path
+        android:fillColor="#5B9DFF"
+        android:pathData="M30,32 H58 A4,4 0 0,1 62,36 V72 A4,4 0 0,1 58,76 H30 A4,4 0 0,1 26,72 V36 A4,4 0 0,1 30,32 Z"/>
+    <!-- Subtle play glyph inside main window -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M39,46 L52,54 L39,62 Z"/>
+    <!-- Top-right small window (weather/now) -->
+    <path
+        android:fillColor="#2DD4BF"
+        android:pathData="M70,32 H78 A4,4 0 0,1 82,36 V48 A4,4 0 0,1 78,52 H70 A4,4 0 0,1 66,48 V36 A4,4 0 0,1 70,32 Z"/>
+    <!-- Bottom-right small window (Leaf/info) -->
+    <path
+        android:fillColor="#7EE0B0"
+        android:pathData="M70,56 H78 A4,4 0 0,1 82,60 V72 A4,4 0 0,1 78,76 H70 A4,4 0 0,1 66,72 V60 A4,4 0 0,1 70,56 Z"/>
+</vector>

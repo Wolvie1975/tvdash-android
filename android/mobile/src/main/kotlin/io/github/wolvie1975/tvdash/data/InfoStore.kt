@@ -23,11 +23,12 @@ import kotlin.math.roundToInt
 /** Shared store for weather, NWS alerts, and Leaf charging status across phone, under-TV, and TV. */
 internal object InfoStore {
     private const val PREFS = "tvdash_info"
+    private const val DEFAULT_LEAF_URL = "https://616home.tailbf31bc.ts.net/dashboard/"
     private const val KEY_LABEL = "place_label"
     private const val KEY_LAT = "place_lat"
     private const val KEY_LON = "place_lon"
     private const val KEY_TZ = "place_tz"
-    private const val KEY_LEAF_URL = "leaf_url"
+    private const val KEY_LEAF_URL = "leaf_url_v2"
     private const val KEY_ALARM_ON = "leaf_alarm_on"
 
     private val _placeLabel = MutableStateFlow("Chicago, IL")
@@ -42,8 +43,11 @@ internal object InfoStore {
     private val _leaf = MutableStateFlow<LeafChargeInfo?>(null)
     val leaf = _leaf.asStateFlow()
 
-    private val _leafUrl = MutableStateFlow("")
+    private val _leafUrl = MutableStateFlow(DEFAULT_LEAF_URL)
     val leafUrl = _leafUrl.asStateFlow()
+
+    private val _leafStatus = MutableStateFlow("Checking…")
+    val leafStatus = _leafStatus.asStateFlow()
 
     private val _alarmOn = MutableStateFlow(false)
     val alarmOn = _alarmOn.asStateFlow()
@@ -67,8 +71,15 @@ internal object InfoStore {
         lat = java.lang.Double.longBitsToDouble(p.getLong(KEY_LAT, java.lang.Double.doubleToRawLongBits(41.8781)))
         lon = java.lang.Double.longBitsToDouble(p.getLong(KEY_LON, java.lang.Double.doubleToRawLongBits(-87.6298)))
         tz = p.getString(KEY_TZ, "America/Chicago") ?: "America/Chicago"
-        _leafUrl.value = p.getString(KEY_LEAF_URL, "") ?: ""
+        val savedLeaf = p.getString(KEY_LEAF_URL, null)
+        _leafUrl.value = normalizeLeafUrl(savedLeaf)
         _alarmOn.value = p.getBoolean(KEY_ALARM_ON, false)
+    }
+
+    private fun normalizeLeafUrl(raw: String?): String {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty()) return DEFAULT_LEAF_URL
+        return trimmed.trimEnd('/') + "/"
     }
 
     fun setPlace(context: Context, place: PlaceInfo) {
@@ -86,10 +97,10 @@ internal object InfoStore {
     }
 
     fun setLeafUrl(context: Context, url: String) {
-        val trimmed = url.trim()
+        val normalized = normalizeLeafUrl(url)
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY_LEAF_URL, trimmed).apply()
-        _leafUrl.value = trimmed
+            .edit().putString(KEY_LEAF_URL, normalized).apply()
+        _leafUrl.value = normalized
     }
 
     fun toggleAlarm(context: Context) {
@@ -115,17 +126,82 @@ internal object InfoStore {
     suspend fun refresh() {
         _busy.value = true
         _error.value = null
-        val (w, a, l) = withContext(Dispatchers.IO) {
+        val (w, a, lResult) = withContext(Dispatchers.IO) {
             val wRes = runCatching { fetchWeather(lat, lon, tz) }.getOrNull()
             val aRes = runCatching { fetchAlerts(lat, lon, "") }.getOrDefault(emptyList())
             val url = _leafUrl.value
-            val lRes = if (url.isNotBlank()) runCatching { fetchLeafCharge(url) }.getOrNull() else null
+            val lRes = if (url.isNotBlank()) runCatching { fetchLeafCharge(url) } else null
             Triple(wRes, aRes, lRes)
         }
         if (w != null) _weather.value = w else if (_weather.value == null) _error.value = "Weather unavailable"
         _alerts.value = a
-        if (l != null) _leaf.value = l
+        if (lResult != null) {
+            lResult.onSuccess { info ->
+                _leaf.value = info
+                _leafStatus.value = if (info.charging) {
+                    "Connected · ${info.startPct}% charging"
+                } else {
+                    "Connected · not charging (target ${info.targetPct}%)"
+                }
+            }.onFailure { rustErr ->
+                val fallback = withContext(Dispatchers.IO) {
+                    fetchLeafFallback("${_leafUrl.value.trimEnd('/')}/api/snapshot")
+                }
+                fallback.onSuccess { info ->
+                    _leaf.value = info
+                    _leafStatus.value = if (info.charging) {
+                        "Connected · ${info.startPct}% charging"
+                    } else {
+                        "Connected · not charging (target ${info.targetPct}%)"
+                    }
+                }.onFailure { ex ->
+                    _leafStatus.value = "Error (${ex.message ?: ex.javaClass.simpleName} · ${rustErr.javaClass.simpleName})"
+                }
+            }
+        } else {
+            _leafStatus.value = "Not configured"
+        }
         _busy.value = false
+    }
+
+    private fun fetchLeafFallback(snapUrl: String): Result<LeafChargeInfo> = runCatching {
+        val conn = java.net.URL(snapUrl).openConnection() as java.net.HttpURLConnection
+        conn.connectTimeout = 8000
+        conn.readTimeout = 8000
+        conn.setRequestProperty("Accept", "application/json")
+        val code = conn.responseCode
+        if (code !in 200..299) {
+            val errBody = runCatching { conn.errorStream?.bufferedReader()?.readText()?.take(80) }.getOrNull().orEmpty()
+            conn.disconnect()
+            error("HTTP $code $errBody".trim())
+        }
+        val text = conn.inputStream.bufferedReader().use { it.readText() }
+        conn.disconnect()
+        val root = org.json.JSONObject(text)
+        val charge = root.getJSONObject("charge")
+        val targetPct = charge.optInt("target_pct", 85).toUByte()
+        val session = charge.optJSONObject("session")
+        if (session != null) {
+            val stopIso = session.optString("stop_at", "")
+            val stopEpoch = runCatching { Instant.parse(stopIso).epochSecond }.getOrDefault(0L)
+            LeafChargeInfo(
+                targetPct = targetPct,
+                charging = true,
+                startPct = session.optInt("start_pct", 0).toUByte(),
+                minutesLeft = session.optLong("minutes", 0L),
+                stopAtEpochSecs = stopEpoch,
+                bandLabel = session.optString("band", "normal")
+            )
+        } else {
+            LeafChargeInfo(
+                targetPct = targetPct,
+                charging = false,
+                startPct = 0u,
+                minutesLeft = 0L,
+                stopAtEpochSecs = 0L,
+                bandLabel = ""
+            )
+        }
     }
 
     fun shortWeatherText(): String {

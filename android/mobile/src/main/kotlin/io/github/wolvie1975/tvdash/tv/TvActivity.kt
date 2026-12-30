@@ -216,8 +216,18 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController, onQuit: () -> Un
     var dockVisible by remember { mutableStateOf(true) }
     var interactionTick by remember { mutableIntStateOf(0) }
     var screensaverOpen by remember { mutableStateOf(false) }
+    var openingOpen by remember { mutableStateOf(false) }
+    var openingPlayed by remember { mutableStateOf(false) }
     var clock by remember { mutableStateOf(LocalTime.now().format(tvClockFmt)) }
     val settings by io.github.wolvie1975.tvdash.data.AppSettings.state.collectAsStateWithLifecycle()
+    val leaf by io.github.wolvie1975.tvdash.data.InfoStore.leaf.collectAsStateWithLifecycle()
+
+    LaunchedEffect(settings.startupAnimation) {
+        if (!openingPlayed && settings.startupAnimation && activeItem == null) {
+            openingPlayed = true
+            openingOpen = true
+        }
+    }
 
     fun pushSub(route: TvSubRoute) { subStack.add(route) }
     fun popSub(): Boolean = if (subStack.isNotEmpty()) { subStack.removeAt(subStack.lastIndex); true } else false
@@ -257,6 +267,7 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController, onQuit: () -> Un
     // Keyboard routing.
     DisposableEffect(keys, activeItem, allSectionsOpen, dockVisible) {
         keys.onUserActivity = {
+            if (openingOpen) openingOpen = false
             if (screensaverOpen) screensaverOpen = false
             if (activeItem != null) {
                 dockVisible = true
@@ -500,6 +511,7 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController, onQuit: () -> Un
                                 focusedKey = focusedKey,
                                 onFocusKey = { focusedKey = it },
                                 onPreviewScreensaver = { screensaverOpen = true },
+                                onPreviewOpening = { openingOpen = true },
                                 onQuit = onQuit
                             )
                             is TvSection -> TvSectionPlaceholder(current)
@@ -531,6 +543,15 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController, onQuit: () -> Un
                     }
                 }
             )
+
+            // Spec 6.1: TV opening animation (ring and section windows glide in).
+            if (openingOpen) {
+                WindowsOpeningOverlay(
+                    leafPct = leaf?.takeIf { it.charging }?.startPct?.toInt(),
+                    clock = clock,
+                    onFinish = { openingOpen = false }
+                )
+            }
 
             // Spec 5.11: TV idle screensaver layer inside TvActivity/TvPresentation.
             if (screensaverOpen) {

@@ -20,8 +20,10 @@
     <application
         android:name=".TvdashApplication"
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
         android:label="tvdash"
         android:networkSecurityConfig="@xml/network_security_config"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="true">
         <activity

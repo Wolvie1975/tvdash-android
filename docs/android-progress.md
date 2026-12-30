@@ -5,6 +5,31 @@ and [external-display test plan](android-test-app-spec.md).
 
 ## Resume here
 
+**Milestone 14 (final milestone) is built and verified on the Pixel + TV.**
+Added:
+- **tvdash adaptive launcher icon** (`ic_launcher.xml`, `ic_launcher_round.xml`,
+  `ic_launcher_background.xml`, `ic_launcher_foreground.xml`): midnight navy
+  circle glow with a blue media pane + play glyph and two small teal/mint panes
+  echoing the TV/under-TV windows layout. Wired into `AndroidManifest.xml`.
+- `WindowsOpeningOverlay.kt` — TV startup animation faithful to spec 6.1
+  (3.4 s single clock: radial glow, rising/filling clock ring, 7 tinted section
+  windows flying into a 4-over-3 grid, Home expanding while ring flies to the
+  top-right clock; any key/click skips) + **Preview opening** row in TV Settings › Display.
+- Phone `StartScreen.kt` subtle flip-in entrance on fresh start (respects
+  `AppSettings.startupAnimation`).
+- Inline TV **Settings → Accounts** editors for **Nissan Leaf** URL (defaulting
+  to `https://616home.tailbf31bc.ts.net/dashboard/` with `leaf_url_v2` key, live
+  `leafStatus`, and `HttpURLConnection` JSON fallback) and **MyNewsFeed scores**
+  SQL Server password (ready for wiring `tvdash-events`).
+On 2026-12-30, Jason confirmed the TV opening animation and live Leaf charging
+data both work on hardware. All 14 milestones are complete. Next optional
+follow-up: wire `tvdash-events` (SQL Server) into `crates/mobile` for live sports.
+
+**Signed release build note:** release builds currently sign with the debug
+keystore so nothing secret lives in git. To create a personal release keystore
+later (never commit `.jks` or passwords), generate it outside the repo with
+`keytool -genkeypair -v -keystore ~/.android/tvdash-release.jks -alias tvdash -keyalg RSA -keysize 2048 -validity 10000`.
+
 **Milestone 13 is built and verified on the Pixel + TV.** Added:
 - `WindowsScreensaver.kt` — TV idle screensaver inside `TvPresentation` /
   `TvActivity` (5 floating windows swapping sides every 5 min with ±14 dp

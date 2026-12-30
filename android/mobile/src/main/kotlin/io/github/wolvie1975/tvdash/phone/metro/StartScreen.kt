@@ -1,5 +1,8 @@
 package io.github.wolvie1975.tvdash.phone.metro
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -9,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +56,12 @@ internal fun StartScreen(
     val notices by NoticeWatcher.counts.collectAsStateWithLifecycle()
     val settings by io.github.wolvie1975.tvdash.data.AppSettings.state.collectAsStateWithLifecycle()
     val unpluggedId by PlaybackService.unpluggedPausedItemId.collectAsStateWithLifecycle()
+    val introProgress = remember { Animatable(if (settings.startupAnimation) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (settings.startupAnimation) {
+            introProgress.animateTo(1f, tween(durationMillis = 520, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)))
+        }
+    }
     var clock by remember { mutableStateOf(LocalTime.now().format(clockFmt)) }
     var date by remember { mutableStateOf(LocalDate.now().format(dateFmt)) }
     LaunchedEffect(Unit) {
@@ -72,6 +82,12 @@ internal fun StartScreen(
         Modifier.fillMaxSize()
             .background(Metro.Bg)
             .verticalScroll(rememberScrollState())
+            .graphicsLayer {
+                val p = introProgress.value
+                alpha = p
+                rotationY = (1f - p) * -18f
+                translationY = (1f - p) * 24f
+            }
             .padding(horizontal = Metro.Margin, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(Metro.Gap)
     ) {

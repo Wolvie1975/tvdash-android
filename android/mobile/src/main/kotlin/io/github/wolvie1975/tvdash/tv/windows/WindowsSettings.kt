@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,20 +47,28 @@ internal fun WindowsSettingsPage(
     focusedKey: String,
     onFocusKey: (String) -> Unit,
     onPreviewScreensaver: () -> Unit = {},
+    onPreviewOpening: () -> Unit = {},
     onQuit: () -> Unit
 ) {
     val context = LocalContext.current
     val settings by AppSettings.state.collectAsStateWithLifecycle()
     val placeLabel by InfoStore.placeLabel.collectAsStateWithLifecycle()
     val leafUrl by InfoStore.leafUrl.collectAsStateWithLifecycle()
+    val leafStatusLabel by InfoStore.leafStatus.collectAsStateWithLifecycle()
     val notices by NoticeWatcher.counts.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var openPage by remember { mutableStateOf<TvSettingsPage?>(null) }
     var confirmQuit by remember { mutableStateOf(false) }
     var editingLocation by remember { mutableStateOf(false) }
+    var editingLeaf by remember { mutableStateOf(false) }
+    var editingSports by remember { mutableStateOf(false) }
     var cityQuery by remember { mutableStateOf("") }
     var cityResults by remember { mutableStateOf<List<PlaceInfo>>(emptyList()) }
     var cityStatus by remember { mutableStateOf<String?>(null) }
+    var leafDraft by remember(leafUrl) { mutableStateOf(leafUrl) }
+    var leafStatus by remember { mutableStateOf<String?>(null) }
+    var sportsDraft by remember(settings.sportsDbUrl) { mutableStateOf(settings.sportsDbUrl) }
+    var sportsStatus by remember { mutableStateOf<String?>(null) }
 
     fun runCitySearch() {
         val q = cityQuery.trim()
@@ -205,6 +214,11 @@ internal fun WindowsSettingsPage(
                                 settings.startupAnimation, focusedKey == "row:anim", { onFocusKey("row:anim") }) {
                                 AppSettings.update(context) { it.copy(startupAnimation = !it.startupAnimation) }
                             }
+                            SettingsChoiceRow("Preview opening", "Replay the TV startup animation",
+                                "Preview",
+                                focusedKey == "row:anim_prev", { onFocusKey("row:anim_prev") }) {
+                                onPreviewOpening()
+                            }
                             SettingsChoiceRow("Time format", "Clocks on TV and under-TV display",
                                 AppSettings.timeFormatLabel(settings.timeFormat24h),
                                 focusedKey == "row:tf", { onFocusKey("row:tf") }) {
@@ -218,9 +232,121 @@ internal fun WindowsSettingsPage(
                         TvSettingsPage.ACCOUNTS -> {
                             SettingsChoiceRow("Plex", "Manage sign-in on the phone", serverName ?: "Not connected",
                                 focusedKey == "row:plex", { onFocusKey("row:plex") }) {}
-                            SettingsChoiceRow("Nissan Leaf", "Set My-Dashboard URL on the phone",
-                                if (leafUrl.isBlank()) "Not configured" else "Configured",
-                                focusedKey == "row:leaf", { onFocusKey("row:leaf") }) {}
+                            SettingsChoiceRow("Nissan Leaf", "My-Dashboard URL (${leafUrl.ifBlank { "not set" }})",
+                                leafStatusLabel,
+                                focusedKey == "row:leaf", { onFocusKey("row:leaf") }) {
+                                editingLeaf = !editingLeaf
+                            }
+                            if (editingLeaf) {
+                                Column(
+                                    Modifier.fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF232938))
+                                        .padding(20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            Modifier.weight(1f)
+                                                .height(54.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(Color(0xFF343D52))
+                                                .padding(horizontal = 16.dp),
+                                            contentAlignment = Alignment.CenterStart
+                                        ) {
+                                            if (leafDraft.isEmpty()) {
+                                                WinText("http://192.168.1.x:port", size = 19, color = Win.Muted)
+                                            }
+                                            BasicTextField(
+                                                value = leafDraft,
+                                                onValueChange = { leafDraft = it },
+                                                singleLine = true,
+                                                textStyle = TextStyle(color = Color.White, fontSize = 20.sp),
+                                                cursorBrush = SolidColor(Win.Focus),
+                                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                                keyboardActions = KeyboardActions(onDone = {
+                                                    InfoStore.setLeafUrl(context, leafDraft)
+                                                    leafStatus = "Saved"
+                                                    scope.launch { InfoStore.refresh() }
+                                                }),
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                        }
+                                        WinTabButton(
+                                            label = "Save",
+                                            active = true,
+                                            focused = focusedKey == "row:leaf_save",
+                                            onFocus = { onFocusKey("row:leaf_save") }
+                                        ) {
+                                            InfoStore.setLeafUrl(context, leafDraft)
+                                            leafStatus = if (leafDraft.isBlank()) "Cleared" else "Saved — checking Leaf…"
+                                            scope.launch { InfoStore.refresh() }
+                                        }
+                                    }
+                                    leafStatus?.let { WinText(it, size = 18, color = Win.Sub) }
+                                }
+                            }
+                            SettingsChoiceRow("MyNewsFeed scores", "Click to set SQL Server password",
+                                if (settings.sportsDbUrl.isBlank()) "Not set" else "Saved",
+                                focusedKey == "row:sports_db", { onFocusKey("row:sports_db") }) {
+                                editingSports = !editingSports
+                            }
+                            if (editingSports) {
+                                Column(
+                                    Modifier.fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF232938))
+                                        .padding(20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            Modifier.weight(1f)
+                                                .height(54.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(Color(0xFF343D52))
+                                                .padding(horizontal = 16.dp),
+                                            contentAlignment = Alignment.CenterStart
+                                        ) {
+                                            if (sportsDraft.isEmpty()) {
+                                                WinText("SQL Server password", size = 19, color = Win.Muted)
+                                            }
+                                            BasicTextField(
+                                                value = sportsDraft,
+                                                onValueChange = { sportsDraft = it },
+                                                singleLine = true,
+                                                visualTransformation = PasswordVisualTransformation(),
+                                                textStyle = TextStyle(color = Color.White, fontSize = 20.sp),
+                                                cursorBrush = SolidColor(Win.Focus),
+                                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                                keyboardActions = KeyboardActions(onDone = {
+                                                    AppSettings.update(context) { it.copy(sportsDbUrl = sportsDraft.trim()) }
+                                                    sportsStatus = "Password saved"
+                                                }),
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                        }
+                                        WinTabButton(
+                                            label = "Save",
+                                            active = true,
+                                            focused = focusedKey == "row:sports_save",
+                                            onFocus = { onFocusKey("row:sports_save") }
+                                        ) {
+                                            AppSettings.update(context) { it.copy(sportsDbUrl = sportsDraft.trim()) }
+                                            sportsStatus = if (sportsDraft.isBlank()) "Cleared" else "Password saved (live SQL feed wires next)"
+                                        }
+                                    }
+                                    sportsStatus?.let { WinText(it, size = 18, color = Win.Sub) }
+                                }
+                            }
                             SettingsChoiceRow("Leaf alarm rings early", "Ring before the charging target is met",
                                 AppSettings.leafLeadLabel(settings.leafAlarmLeadMinutes),
                                 focusedKey == "row:lead", { onFocusKey("row:lead") }) {
