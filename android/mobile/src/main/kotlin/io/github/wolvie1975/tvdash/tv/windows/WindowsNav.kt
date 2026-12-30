@@ -26,9 +26,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.wolvie1975.tvdash.bridge.ContinueItem
 import io.github.wolvie1975.tvdash.data.InfoStore
+import io.github.wolvie1975.tvdash.notices.NoticeWatcher
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -45,8 +47,11 @@ internal fun WindowsNavBar(
 ) {
     var previewSection by remember { mutableStateOf<TvSection?>(null) }
     var dismissedPreview by remember { mutableStateOf<TvSection?>(null) }
+    val context = LocalContext.current
     val weather by InfoStore.weather.collectAsStateWithLifecycle()
     val leaf by InfoStore.leaf.collectAsStateWithLifecycle()
+    val notices by NoticeWatcher.counts.collectAsStateWithLifecycle()
+    val banner by NoticeWatcher.bannerEvent.collectAsStateWithLifecycle()
 
     LaunchedEffect(focusedNavKey, allSectionsOpen, activeSection) {
         val sec = TvSection.entries.firstOrNull { "nav:${it.key}" == focusedNavKey }
@@ -154,8 +159,42 @@ internal fun WindowsNavBar(
                 }
             }
 
-            // Right: weather + optional Leaf + Clock ring
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Right: unread texts/calls + weather + optional Leaf + Clock ring
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (notices.unreadTexts > 0) {
+                    Box(
+                        Modifier.height(42.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFF00756B))
+                            .winFocusRing(focusedNavKey == "nav:texts", radiusDp = 10)
+                            .winInteractive(
+                                key = "nav:texts",
+                                onFocus = { onFocusKey("nav:texts") },
+                                onClick = { NoticeWatcher.openMessagesApp(context) }
+                            )
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        WinText("${notices.unreadTexts} text${if (notices.unreadTexts == 1) "" else "s"}", size = 16, weight = FontWeight.SemiBold)
+                    }
+                }
+                if (notices.missedCalls > 0) {
+                    Box(
+                        Modifier.height(42.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Win.Button)
+                            .winFocusRing(focusedNavKey == "nav:calls", radiusDp = 10)
+                            .winInteractive(
+                                key = "nav:calls",
+                                onFocus = { onFocusKey("nav:calls") },
+                                onClick = { NoticeWatcher.openPhoneApp(context) }
+                            )
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        WinText("${notices.missedCalls} missed", size = 16, weight = FontWeight.SemiBold)
+                    }
+                }
                 val w = weather
                 val l = leaf
                 if (w != null || (l != null && l.charging)) {
@@ -168,10 +207,14 @@ internal fun WindowsNavBar(
                         }
                     }
                 }
-                val ringProgress = if (l != null && l.charging) {
-                    (l.startPct.toFloat() / l.targetPct.coerceAtLeast(1u).toFloat()).coerceIn(0f, 1f)
-                } else 0f
-                ClockRing(clock = clock, diameterDp = 80, progress = ringProgress, ringColor = Win.Good)
+                val hasNoticeAlert = banner != null
+                val ringProgress = when {
+                    hasNoticeAlert -> 1f
+                    l != null && l.charging -> (l.startPct.toFloat() / l.targetPct.coerceAtLeast(1u).toFloat()).coerceIn(0f, 1f)
+                    else -> 0f
+                }
+                val ringColor = if (hasNoticeAlert) Win.Focus else Win.Good
+                ClockRing(clock = clock, diameterDp = 80, progress = ringProgress, ringColor = ringColor)
             }
         }
 

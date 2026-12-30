@@ -3,8 +3,12 @@ package io.github.wolvie1975.tvdash.phone.metro
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.wolvie1975.tvdash.notices.NoticeWatcher
 
 @Composable
 internal fun AppsPlaceholderScreen(onBack: () -> Unit, onExit: () -> Unit) {
@@ -44,9 +48,18 @@ internal fun SettingsScreen(
     onBack: () -> Unit,
     onExit: () -> Unit
 ) {
+    val context = LocalContext.current
+    val notices by NoticeWatcher.counts.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().background(Metro.Bg)) {
         MetroHeader(title = "settings", backLabel = "start", onBack = onBack, onExit = onExit)
         Column(Modifier.padding(horizontal = Metro.Margin), verticalArrangement = Arrangement.spacedBy(Metro.Gap)) {
+            MetroTile(
+                title = "texts and calls",
+                subtitle = if (notices.connected) "notification access on" else "off · tap to enable",
+                background = if (notices.connected) Metro.AccentTile else Metro.TileLight,
+                modifier = Modifier.fillMaxWidth().height(88.dp),
+                onClick = { NoticeWatcher.openNotificationAccessSettings(context) }
+            )
             MetroTile(
                 title = serverName ?: "Plex",
                 subtitle = "tap to refresh Continue Watching",

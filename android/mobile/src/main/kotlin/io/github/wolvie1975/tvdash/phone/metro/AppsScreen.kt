@@ -1,5 +1,6 @@
 package io.github.wolvie1975.tvdash.phone.metro
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -9,8 +10,11 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -46,13 +50,27 @@ internal fun AppsScreen(onBack: () -> Unit, onExit: () -> Unit) {
                         }
                         .padding(18.dp)
                 ) {
-                    Column(Modifier.align(Alignment.BottomStart), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        MetroText(
-                            hero.name,
-                            size = 28,
-                            color = if (installed) hero.fgColor else Metro.Text,
-                            weight = FontWeight.Bold
-                        )
+                    Column(
+                        Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        val logo = hero.logoRes
+                        if (logo != null) {
+                            Image(
+                                painter = painterResource(logo),
+                                contentDescription = hero.name,
+                                contentScale = ContentScale.Fit,
+                                alignment = Alignment.CenterStart,
+                                modifier = Modifier.fillMaxWidth(0.62f).height(54.dp).alpha(if (installed) 1f else 0.5f)
+                            )
+                        } else {
+                            MetroText(
+                                hero.name,
+                                size = 28,
+                                color = if (installed) hero.fgColor else Metro.Text,
+                                weight = FontWeight.Bold
+                            )
+                        }
                         MetroText(
                             if (installed) StreamingApps.lastUsedLabel(context, hero) else "tap to install",
                             size = 13,
@@ -71,25 +89,44 @@ internal fun AppsScreen(onBack: () -> Unit, onExit: () -> Unit) {
             ) {
                 items(rest) { app ->
                     val installed = StreamingApps.isInstalled(context, app)
-                    Column(
+                    Box(
                         Modifier.fillMaxWidth()
                             .height(98.dp)
                             .background(if (installed) app.bgColor else Metro.Tile)
                             .clickable(role = Role.Button) {
                                 launchError = StreamingApps.launchOnPhone(context, app)
                             }
-                            .padding(10.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
+                            .padding(14.dp)
                     ) {
-                        MetroText(
-                            app.name,
-                            size = 14,
-                            color = if (installed) app.fgColor else Metro.Soft,
-                            weight = FontWeight.SemiBold,
-                            maxLines = 2
-                        )
+                        val logo = app.logoRes
+                        if (logo != null) {
+                            Image(
+                                painter = painterResource(logo),
+                                contentDescription = app.name,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .fillMaxWidth()
+                                    .height(if (installed) 46.dp else 36.dp)
+                                    .alpha(if (installed) 1f else 0.45f)
+                            )
+                        } else {
+                            MetroText(
+                                app.name,
+                                size = 18,
+                                color = if (installed) app.fgColor else Metro.Soft,
+                                weight = FontWeight.Bold,
+                                maxLines = 2,
+                                modifier = Modifier.align(Alignment.Center)
+                            )
+                        }
                         if (!installed) {
-                            MetroText("install", size = 11, color = Metro.Accent)
+                            MetroText(
+                                "install",
+                                size = 11,
+                                color = Metro.Accent,
+                                modifier = Modifier.align(Alignment.BottomStart)
+                            )
                         }
                     }
                 }

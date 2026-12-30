@@ -1,5 +1,6 @@
 package io.github.wolvie1975.tvdash.tv.windows
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -9,10 +10,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,7 +37,7 @@ internal fun WindowsAppsPage(
 
     val hero = highlighted
     Box(Modifier.fillMaxSize()) {
-        // Subtle glow behind highlighted app in its brand color.
+        // Subtle glow and large faded logo behind highlighted app in its brand color.
         if (hero != null) {
             Box(
                 Modifier.fillMaxSize().background(
@@ -43,6 +47,18 @@ internal fun WindowsAppsPage(
                     )
                 )
             )
+            hero.logoRes?.let { logo ->
+                Image(
+                    painter = painterResource(logo),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 96.dp, bottom = 280.dp)
+                        .size(width = 640.dp, height = 340.dp)
+                        .alpha(0.18f)
+                )
+            }
             Column(
                 Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 384.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -110,14 +126,34 @@ private fun AppTileTv(
             .clip(RoundedCornerShape(12.dp))
             .background(if (installed) app.bgColor else Color(0xFF2B3040))
             .winFocusRing(focused, radiusDp = 12)
-            .winInteractive("app:${app.id}", onFocus = onFocus, onClick = onClick),
+            .winInteractive("app:${app.id}", onFocus = onFocus, onClick = onClick)
+            .padding(horizontal = 24.dp, vertical = 18.dp),
         contentAlignment = Alignment.Center
     ) {
+        val logo = app.logoRes
         if (installed) {
-            WinText(app.name, size = 24, color = app.fgColor, weight = FontWeight.Bold)
+            if (logo != null) {
+                Image(
+                    painter = painterResource(logo),
+                    contentDescription = app.name,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                WinText(app.name, size = 28, color = app.fgColor, weight = FontWeight.Bold)
+            }
         } else {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                WinText(app.name, size = 18, color = Win.Muted, weight = FontWeight.Medium)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (logo != null) {
+                    Image(
+                        painter = painterResource(logo),
+                        contentDescription = app.name,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth().weight(1f).alpha(0.45f)
+                    )
+                } else {
+                    WinText(app.name, size = 18, color = Win.Muted, weight = FontWeight.Medium)
+                }
                 WinText("Install", size = 15, color = Win.Focus, weight = FontWeight.SemiBold)
             }
         }

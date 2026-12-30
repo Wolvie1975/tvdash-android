@@ -1,14 +1,18 @@
 package io.github.wolvie1975.tvdash.tv.windows
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.wolvie1975.tvdash.data.StreamingApps
@@ -94,7 +98,17 @@ internal fun WindowsSportsPage(
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
                         WinText("${idx + 1}", size = 16, color = if (installed) app.fgColor.copy(alpha = 0.7f) else Win.Muted)
-                        WinText(app.name, size = 24, color = if (installed) app.fgColor else Win.Text, weight = FontWeight.Bold)
+                        val logo = app.logoRes
+                        if (logo != null) {
+                            Image(
+                                painter = painterResource(logo),
+                                contentDescription = app.name,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxWidth().height(48.dp).alpha(if (installed) 1f else 0.5f)
+                            )
+                        } else {
+                            WinText(app.name, size = 24, color = if (installed) app.fgColor else Win.Text, weight = FontWeight.Bold)
+                        }
                         WinText(
                             if (installed) "Open on TV" else "Install",
                             size = 16,

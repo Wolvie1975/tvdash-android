@@ -6,6 +6,7 @@
     <queries>
         <package android:name="com.google.android.apps.youtube.unplugged"/>
         <package android:name="com.google.android.youtube"/>
+        <package android:name="com.google.android.apps.youtube.music"/>
         <package android:name="com.netflix.mediaclient"/>
         <package android:name="com.espn.score_center"/>
         <package android:name="com.amazon.avod.thirdpartyclient"/>
@@ -46,6 +47,15 @@
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService"/>
+            </intent-filter>
+        </service>
+        <service
+            android:name=".notices.NoticeWatcher"
+            android:exported="true"
+            android:label="tvdash texts and calls"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService"/>
             </intent-filter>
         </service>
     </application>

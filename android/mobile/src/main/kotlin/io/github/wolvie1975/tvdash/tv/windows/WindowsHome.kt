@@ -1,5 +1,6 @@
 package io.github.wolvie1975.tvdash.tv.windows
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -16,7 +17,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -310,10 +313,21 @@ private fun WinAppSlot(
         modifier.clip(RoundedCornerShape(10.dp))
             .background(app.bgColor)
             .winFocusRing(focused, radiusDp = 10)
-            .winInteractive("ha:${app.id}", onFocus = onFocus, onClick = onClick),
+            .winInteractive("ha:${app.id}", onFocus = onFocus, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center
     ) {
-        WinText(app.name, size = 16, color = app.fgColor, weight = FontWeight.Bold)
+        val logo = app.logoRes
+        if (logo != null) {
+            Image(
+                painter = painterResource(logo),
+                contentDescription = app.name,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            WinText(app.name, size = 20, color = app.fgColor, weight = FontWeight.Bold)
+        }
     }
 }
 

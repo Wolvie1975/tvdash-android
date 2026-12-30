@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -16,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import io.github.wolvie1975.tvdash.bridge.ContinueItem
 import io.github.wolvie1975.tvdash.bridge.PlexSession
+import io.github.wolvie1975.tvdash.notices.NoticeWatcher
 import io.github.wolvie1975.tvdash.playback.PlaybackService
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -45,6 +47,8 @@ internal fun StartScreen(
     onRefresh: () -> Unit,
     onExit: () -> Unit
 ) {
+    val context = LocalContext.current
+    val notices by NoticeWatcher.counts.collectAsStateWithLifecycle()
     val unpluggedId by PlaybackService.unpluggedPausedItemId.collectAsStateWithLifecycle()
     var clock by remember { mutableStateOf(LocalTime.now().format(clockFmt)) }
     var date by remember { mutableStateOf(LocalDate.now().format(dateFmt)) }
@@ -165,6 +169,34 @@ internal fun StartScreen(
                 modifier = Modifier.fillMaxWidth().height(120.dp),
                 onClick = onRefresh
             )
+        }
+
+        // Spec 8.2: Texts (#00756B) & missed calls (#333333) row directly under the big tile,
+        // only shown while there is something new. If only one has items, it fills the row.
+        if (notices.unreadTexts > 0 || notices.missedCalls > 0) {
+            Row(Modifier.fillMaxWidth().height(86.dp), horizontalArrangement = Arrangement.spacedBy(Metro.Gap)) {
+                if (notices.unreadTexts > 0) {
+                    val subText = listOfNotNull(notices.latestTextSender, notices.latestTextTime).joinToString(" · ")
+                    MetroTile(
+                        title = "${notices.unreadTexts} text${if (notices.unreadTexts == 1) "" else "s"}",
+                        subtitle = subText.ifBlank { "tap to open Messages" },
+                        subtitleColor = Color(0xFFD5F0EC),
+                        background = Color(0xFF00756B),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        onClick = { NoticeWatcher.openMessagesApp(context) }
+                    )
+                }
+                if (notices.missedCalls > 0) {
+                    val subCall = listOfNotNull(notices.latestCaller, notices.latestCallTime).joinToString(" · ")
+                    MetroTile(
+                        title = "${notices.missedCalls} missed",
+                        subtitle = subCall.ifBlank { "tap to open Phone" },
+                        background = Metro.TileLight,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        onClick = { NoticeWatcher.openPhoneApp(context) }
+                    )
+                }
+            }
         }
 
         // Row: Continue watching (2..n) + Library

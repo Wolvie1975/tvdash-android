@@ -6,7 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.view.Display
+import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.Color
+import io.github.wolvie1975.tvdash.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -15,7 +17,8 @@ internal data class StreamingApp(
     val name: String,
     val packageName: String,
     val bgColor: Color,
-    val fgColor: Color
+    val fgColor: Color,
+    @param:DrawableRes val logoRes: Int? = null
 )
 
 internal data class WatchRule(
@@ -46,17 +49,18 @@ internal object StreamingApps {
     private const val KEY_PREFIX = "last_used_"
 
     val catalog: List<StreamingApp> = listOf(
-        StreamingApp("yttv", "YouTube TV", "com.google.android.apps.youtube.unplugged", Color(0xFF141414), Color(0xFFFF0000)),
-        StreamingApp("netflix", "Netflix", "com.netflix.mediaclient", Color(0xFF141414), Color(0xFFE50914)),
-        StreamingApp("youtube", "YouTube", "com.google.android.youtube", Color(0xFFFFFFFF), Color(0xFFFF0000)),
-        StreamingApp("espn", "ESPN", "com.espn.score_center", Color(0xFFD00000), Color(0xFFFFFFFF)),
-        StreamingApp("appletv", "Apple TV", "com.apple.atve.androidtv.appletv", Color(0xFF1C1C1E), Color(0xFFFFFFFF)),
-        StreamingApp("disney", "Disney+", "com.disney.disneyplus", Color(0xFF0A1D56), Color(0xFFFFFFFF)),
-        StreamingApp("hulu", "Hulu", "com.hulu.plus", Color(0xFF1CE783), Color(0xFF040405)),
-        StreamingApp("prime", "Prime Video", "com.amazon.avod.thirdpartyclient", Color(0xFF00A8E1), Color(0xFFFFFFFF)),
-        StreamingApp("crunchyroll", "Crunchyroll", "com.crunchyroll.crunchyroid", Color(0xFFF47521), Color(0xFF111111)),
-        StreamingApp("tubi", "Tubi", "com.tubitv", Color(0xFF3F1DCB), Color(0xFFFFFFFF)),
-        StreamingApp("fandango", "Fandango at Home", "air.com.vudu.air.DownloaderTablet", Color(0xFF3399FF), Color(0xFFFFFFFF))
+        StreamingApp("yttv", "YouTube TV", "com.google.android.apps.youtube.unplugged", Color(0xFF141414), Color(0xFFFF0000), R.drawable.logo_yttv),
+        StreamingApp("netflix", "Netflix", "com.netflix.mediaclient", Color(0xFF141414), Color(0xFFE50914), R.drawable.logo_netflix),
+        StreamingApp("youtube", "YouTube", "com.google.android.youtube", Color(0xFFFFFFFF), Color(0xFFFF0000), R.drawable.logo_youtube),
+        StreamingApp("espn", "ESPN", "com.espn.score_center", Color(0xFF141414), Color(0xFFE52521), R.drawable.logo_espn),
+        StreamingApp("appletv", "Apple TV", "com.apple.atve.androidtv.appletv", Color(0xFF1C1C1E), Color(0xFFFFFFFF), R.drawable.logo_appletv),
+        StreamingApp("disney", "Disney+", "com.disney.disneyplus", Color(0xFF0A1D56), Color(0xFFFFFFFF), R.drawable.logo_disney),
+        StreamingApp("hulu", "Hulu", "com.hulu.plus", Color(0xFF0B1410), Color(0xFF1CE783), R.drawable.logo_hulu),
+        StreamingApp("prime", "Prime Video", "com.amazon.avod.thirdpartyclient", Color(0xFF0077C8), Color(0xFFFFFFFF), R.drawable.logo_prime),
+        StreamingApp("crunchyroll", "Crunchyroll", "com.crunchyroll.crunchyroid", Color(0xFFF47521), Color(0xFFFFFFFF), R.drawable.logo_crunchyroll),
+        StreamingApp("tubi", "Tubi", "com.tubitv", Color(0xFF3F1DCB), Color(0xFFFFF200), R.drawable.logo_tubi),
+        StreamingApp("fandango", "Fandango at Home", "air.com.vudu.air.DownloaderTablet", Color(0xFF162C56), Color(0xFFFF7300), R.drawable.logo_fandango),
+        StreamingApp("ytmusic", "YouTube Music", "com.google.android.apps.youtube.music", Color(0xFFFF0000), Color(0xFFFFFFFF), R.drawable.logo_youtube_music)
     )
 
     // Priority order per spec 9.3. Edit here when broadcast rights change.

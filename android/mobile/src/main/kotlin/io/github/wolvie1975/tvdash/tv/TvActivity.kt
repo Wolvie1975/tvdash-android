@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,6 +32,8 @@ import io.github.wolvie1975.tvdash.bridge.LibrarySection
 import io.github.wolvie1975.tvdash.display.DisplayWatcher
 import io.github.wolvie1975.tvdash.display.TvState
 import io.github.wolvie1975.tvdash.display.configureTvWindow
+import io.github.wolvie1975.tvdash.notices.NoticeBannerEvent
+import io.github.wolvie1975.tvdash.notices.NoticeWatcher
 import io.github.wolvie1975.tvdash.phone.PhoneActivity
 import io.github.wolvie1975.tvdash.phone.metro.BackdropImage
 import io.github.wolvie1975.tvdash.phone.metro.PosterImage
@@ -48,6 +51,7 @@ internal class TvKeyController {
     var onEscape: (() -> Unit)? = null
     var onHome: (() -> Unit)? = null
     var onSeek: ((Long) -> Unit)? = null
+    var onOpenNotice: (() -> Unit)? = null
     var onUserActivity: (() -> Unit)? = null
 
     fun handle(event: KeyEvent): Boolean {
@@ -76,6 +80,12 @@ internal class TvKeyController {
             KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> {
                 onEscape?.invoke()
                 true
+            }
+            KeyEvent.KEYCODE_M -> {
+                if (NoticeWatcher.bannerEvent.value != null) {
+                    onOpenNotice?.invoke()
+                    true
+                } else false
             }
             KeyEvent.KEYCODE_HOME -> {
                 onHome?.invoke()
@@ -176,6 +186,15 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController) {
     val sections by PlaybackService.sections.collectAsStateWithLifecycle()
     val recentlyAdded by PlaybackService.recentlyAdded.collectAsStateWithLifecycle()
     val unpluggedId by PlaybackService.unpluggedPausedItemId.collectAsStateWithLifecycle()
+    val banner by NoticeWatcher.bannerEvent.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    LaunchedEffect(banner?.id) {
+        if (banner != null) {
+            delay(5_000)
+            NoticeWatcher.clearBanner()
+        }
+    }
 
     var section by remember { mutableStateOf(TvSection.HOME) }
     val subStack = remember { mutableStateListOf<TvSubRoute>() }
@@ -242,6 +261,14 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController) {
             section = TvSection.HOME
             allSectionsOpen = false
             focusedKey = "btn:resume"
+        }
+        keys.onOpenNotice = {
+            val ev = NoticeWatcher.bannerEvent.value
+            if (ev != null) {
+                if (ev.isCall) NoticeWatcher.openPhoneApp(context, displayId)
+                else NoticeWatcher.openMessagesApp(context, displayId)
+                NoticeWatcher.clearBanner()
+            }
         }
         keys.onEscape = {
             when {
@@ -476,7 +503,49 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController) {
                     }
                 }
             )
+
+            // Spec 9.4: Non-focusable 5 s slide-in bar at top right when a text or call arrives.
+            val activeBanner = banner
+            if (activeBanner != null) {
+                TvNoticeBar(
+                    event = activeBanner,
+                    clock = clock,
+                    modifier = Modifier.align(Alignment.TopEnd).offset(x = (-32).dp, y = 24.dp),
+                    onClick = {
+                        if (activeBanner.isCall) NoticeWatcher.openPhoneApp(context, displayId)
+                        else NoticeWatcher.openMessagesApp(context, displayId)
+                        NoticeWatcher.clearBanner()
+                    }
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun TvNoticeBar(
+    event: NoticeBannerEvent,
+    clock: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier
+            .height(116.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Win.Nav)
+            .winFocusRing(true, radiusDp = 18)
+            .winInteractive("notice:${event.id}", onFocus = {}, onClick = onClick)
+            .padding(start = 24.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            WinText(event.senderName, size = 30, weight = FontWeight.Bold)
+            WinText(event.subtitle, size = 18, color = Win.Sub)
+        }
+        WinText("M Open", size = 18, color = Win.Focus, weight = FontWeight.SemiBold)
+        ClockRing(clock = clock, diameterDp = 92, progress = 1f, ringColor = Win.Focus)
     }
 }
 

@@ -25,6 +25,8 @@ import androidx.media3.common.util.UnstableApi
 import io.github.wolvie1975.tvdash.R
 import io.github.wolvie1975.tvdash.data.InfoStore
 import io.github.wolvie1975.tvdash.display.TvState
+import io.github.wolvie1975.tvdash.notices.NoticeBannerEvent
+import io.github.wolvie1975.tvdash.notices.NoticeWatcher
 import io.github.wolvie1975.tvdash.playback.PlaybackService
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -73,6 +75,17 @@ internal fun UnderTvScreen(
     val server by PlaybackService.serverName.collectAsStateWithLifecycle()
     val weather by InfoStore.weather.collectAsStateWithLifecycle()
     val leaf by InfoStore.leaf.collectAsStateWithLifecycle()
+    val notices by NoticeWatcher.counts.collectAsStateWithLifecycle()
+    val banner by NoticeWatcher.bannerEvent.collectAsStateWithLifecycle()
+    var takeoverEvent by remember { mutableStateOf<NoticeBannerEvent?>(null) }
+
+    LaunchedEffect(banner?.id) {
+        if (banner != null) {
+            takeoverEvent = banner
+            delay(10_000)
+            if (takeoverEvent?.id == banner?.id) takeoverEvent = null
+        }
+    }
 
     var clock by remember { mutableStateOf(LocalTime.now().format(clockFmt)) }
     var dateLabel by remember { mutableStateOf(LocalDate.now().format(dateFmt)) }
@@ -122,7 +135,30 @@ internal fun UnderTvScreen(
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Large window (~62% width: 500 of 802)
-            if (isPlayingVideo && item != null) {
+            val unreadTotal = notices.unreadTexts + notices.missedCalls
+            val takeover = takeoverEvent
+            if (takeover != null) {
+                SmallWindow(
+                    title = if (takeover.isCall) "Phone" else "Messages",
+                    accent = blue,
+                    modifier = Modifier.weight(500f).fillMaxHeight()
+                ) {
+                    Column(
+                        Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 18.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        UnderText(
+                            if (takeover.isCall) "${takeover.count} missed call${if (takeover.count == 1) "" else "s"}"
+                            else "${takeover.count} unread message${if (takeover.count == 1) "" else "s"}",
+                            size = 24,
+                            color = blue,
+                            weight = FontWeight.SemiBold
+                        )
+                        UnderText(takeover.senderName, size = 76, weight = FontWeight.Light, lineHeight = 82, maxLines = 2)
+                        UnderText(if (takeover.isCall) "missed call" else "sent a text", size = 22, color = sub)
+                    }
+                }
+            } else if (isPlayingVideo && item != null) {
                 val leftMs = (duration - position).coerceAtLeast(0L)
                 val minsLeft = if (duration > 0) ceil(leftMs / 60_000.0).toInt().coerceAtLeast(1) else 0
                 val endLabel = if (!playing) {
@@ -178,7 +214,7 @@ internal fun UnderTvScreen(
                 }
             } else {
                 SmallWindow(
-                    title = dateLabel,
+                    title = if (unreadTotal > 0) "$dateLabel · $unreadTotal unread" else dateLabel,
                     accent = blue,
                     trailing = {
                         Box(
@@ -220,7 +256,7 @@ internal fun UnderTvScreen(
             ) {
                 if (isPlayingVideo) {
                     SmallWindow(
-                        title = "Now",
+                        title = if (unreadTotal > 0) "Now · $unreadTotal unread" else "Now",
                         accent = blue,
                         modifier = Modifier.weight(1f).fillMaxWidth()
                     ) {

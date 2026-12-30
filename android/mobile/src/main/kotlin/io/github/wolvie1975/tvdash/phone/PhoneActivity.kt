@@ -458,6 +458,7 @@ class PhoneActivity : ComponentActivity() {
 
     /** Android doesn't let regular apps force-stop other apps, so stop/pause their media cleanly. */
     private fun stopExternalMedia() {
+        io.github.wolvie1975.tvdash.notices.NoticeWatcher.pauseExternalSessions(this)
         runCatching {
             val audio = getSystemService(AudioManager::class.java) ?: return
             val down = KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_STOP)

@@ -5,6 +5,27 @@ and [external-display test plan](android-test-app-spec.md).
 
 ## Resume here
 
+**Milestone 11 is built and verified on the Pixel + TV.** Ported the
+hardware-tested `NoticeWatcher` (`NotificationListenerService` for default
+Messages and Phone apps, never storing or logging message text) into
+`:mobile`, registered it in `AndroidManifest.xml`, and added:
+- TV top nav unread pills + blue clock ring + 5 s non-focusable slide-in bar
+  (`M` or click opens Messages/Phone).
+- `UnderTvScreen` `"N unread"` clock title badge + 10 s text/call takeover
+  showing `"[count] unread message(s)"` / `"[count] missed call(s)"`.
+- Phone **Start** `#00756B` texts and `#333333` missed-calls row under the big
+  Resume tile (only shown when > 0).
+- **Settings → Texts and calls** row to open Android's Notification Access page.
+- `NoticeWatcher.pauseExternalSessions` wired into `Show on TV`.
+- Added transparent PNG **streaming app logos** for all 12 apps (including
+  Jason's **ESPN** logo and **YouTube Music**) in `res/drawable-nodpi/`, wired
+  them into TV **Home**, **Apps** (with large faded background logo on hover),
+  **Sports**, and phone **Apps**, and adjusted Hulu / Fandango / ESPN / Prime
+  tile backgrounds for crisp contrast.
+On 2026-12-30, Jason enabled Notification Access in Android 17 and confirmed
+Milestone 11, the app logos, YouTube Music, and the hover background logo all
+look good. Next: **Milestone 12** (Settings on both).
+
 **Milestone 10 is built and verified on the Pixel + TV.** Added `<queries>`
 entries for all 11 streaming apps in `AndroidManifest.xml`,
 `StreamingApps.kt` (confirmed Pixel 11 package names, last-used tracking,
