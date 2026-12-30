@@ -190,6 +190,12 @@ The video, **Resume / Pause**, the position, and the **Test menu** button.
 | Texts and calls | Opens Android's notification access page. Shows the count of unread texts and missed calls it can see, and **Show a label on the TV in 10 seconds**, with "Display over other apps" |
 | Self-check | Phone model, Android version, displays, `player created` count, build type |
 
+On **Texts and calls**, **Messages bubble settings** opens the Android controls
+for the default Messages app. **Include Facebook Messenger** adds a separate
+count from active Messenger message notifications when Messenger is installed.
+It starts off. **Clear notifications** dismisses the counted texts and missed
+calls. It leaves Messenger notifications in place.
+
 ---
 
 ## 5. Other apps on the TV

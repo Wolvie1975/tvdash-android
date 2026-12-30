@@ -74,14 +74,32 @@ package dev.tvdash.smoke
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
 class MainActivity : ComponentActivity() {
     external fun answer(): Int
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         System.loadLibrary("smoke")
         val result = answer()
-        setContent { BasicText("Rust returned $result") }
+        setContent {
+            Box(
+                modifier = Modifier.fillMaxSize().background(Color.Black),
+                contentAlignment = Alignment.Center
+            ) {
+                BasicText(
+                    "Rust returned $result",
+                    style = TextStyle(color = Color.White, fontSize = 28.sp)
+                )
+            }
+        }
     }
 }
 KOTLIN

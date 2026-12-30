@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
@@ -38,13 +39,21 @@ internal fun NoticeTestScreen(
     val context = LocalContext.current
     val component = ComponentName(context, NoticeWatcher::class.java)
     val counts by NoticeWatcher.counts.collectAsStateWithLifecycle()
+    var includeMessenger by remember(context) { mutableStateOf(NoticeWatcher.includesMessenger(context)) }
+    var messengerInstalled by remember { mutableStateOf(false) }
+    var messagesPackage by remember { mutableStateOf<String?>(null) }
     var notificationAccess by remember { mutableStateOf(false) }
     var overlayAccess by remember { mutableStateOf(false) }
     var launchError by remember { mutableStateOf<String?>(null) }
+    var clearStatus by remember { mutableStateOf<String?>(null) }
+    var clearing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     LifecycleResumeEffect(context) {
         notificationAccess = context.getSystemService(NotificationManager::class.java)
             ?.isNotificationListenerAccessGranted(component) == true
         overlayAccess = Settings.canDrawOverlays(context)
+        messagesPackage = defaultMessagesPackage(context)
+        messengerInstalled = context.packageManager.getLaunchIntentForPackage(MESSENGER_PACKAGE) != null
         onPauseOrDispose { }
     }
 
@@ -66,14 +75,47 @@ internal fun NoticeTestScreen(
         Action("Notification access") {
             openSetting(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
+        messagesPackage?.let { packageName ->
+            Action("Messages bubble settings") {
+                openSetting(Intent(Settings.ACTION_APP_NOTIFICATION_BUBBLE_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+            }
+        }
+        if (messengerInstalled) {
+            Action(if (includeMessenger) "Exclude Facebook Messenger" else "Include Facebook Messenger") {
+                includeMessenger = !includeMessenger
+                NoticeWatcher.setIncludesMessenger(context, includeMessenger)
+            }
+        }
         val current = counts
         when {
             !notificationAccess -> Label("Enable notification access for tvdash test.", 16)
             current == null -> Label("Waiting for Android to connect the listener.", 16)
             else -> {
-                Label("Unread texts: ${current.unreadTexts}")
+                Label("Texts in notifications: ${current.unreadTexts}")
+                if (includeMessenger) current.messengerMessages?.let {
+                    Label("Messenger messages in notifications: $it")
+                }
                 Label("Missed calls: ${current.missedCalls}")
                 current.latestCaller?.let { Label("Latest missed call: $it", 16) }
+                if (!clearing && (current.unreadTexts > 0 || current.missedCalls > 0)) {
+                    Action("Clear notifications") {
+                        if (!clearing) {
+                            clearing = true
+                            clearStatus = null
+                            scope.launch {
+                                try {
+                                    clearStatus = NoticeWatcher.clearCountedNotifications()
+                                } finally {
+                                    clearing = false
+                                }
+                            }
+                        }
+                    }
+                    Label("Dismisses text and missed-call notifications in Android.", 14)
+                }
+                if (clearing) Label("Clearing notifications…", 16)
+                clearStatus?.let { Label(it, 16) }
             }
         }
 
