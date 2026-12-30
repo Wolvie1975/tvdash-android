@@ -22,8 +22,16 @@ Added:
   `leafStatus`, and `HttpURLConnection` JSON fallback) and **MyNewsFeed scores**
   SQL Server password (ready for wiring `tvdash-events`).
 On 2026-12-30, Jason confirmed the TV opening animation and live Leaf charging
-data both work on hardware. All 14 milestones are complete. Next optional
-follow-up: wire `tvdash-events` (SQL Server) into `crates/mobile` for live sports.
+data both work on hardware. All 14 milestones are complete.
+
+**Live sports (`tvdash-events` SQL Server) is built and verified on the Pixel + TV.**
+Added `tvdash-events` to `crates/mobile/Cargo.toml`, exported
+`fetch_scoreboard_games(password, day_iso)` in `crates/mobile/src/lib.rs`
+using `EventsConfig::default()` (`192.168.1.100:1433`, `WebScraper`,
+`mynewspaper_web`, `trust_cert: true`), added `data/SportsStore.kt`, and
+upgraded `WindowsSports.kt` and `ScoreboardScreen.kt` to display live scores,
+broadcast channels, and automatic **Watch on …** buttons. On 2026-12-30, Jason
+rebuilt the Rust bridge and confirmed live sports display on hardware.
 
 **Signed release build note:** release builds currently sign with the debug
 keystore so nothing secret lives in git. To create a personal release keystore

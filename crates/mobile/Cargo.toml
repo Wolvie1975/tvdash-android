@@ -23,6 +23,7 @@ reqwest.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tvdash-core.workspace = true
+tvdash-events.workspace = true
 tvdash-media.workspace = true
 tvdash-widgets.workspace = true
 uniffi = "0.31"

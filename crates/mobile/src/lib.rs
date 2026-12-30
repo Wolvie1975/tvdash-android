@@ -4,7 +4,9 @@ use std::sync::{Arc, LazyLock};
 
 use tokio::runtime::{Builder, Runtime};
 use tvdash_core::config::Units;
+use tvdash_core::config::EventsConfig;
 use tvdash_core::models::{LibrarySort, MediaItem, MediaKind};
+use tvdash_events::scoreboard::fetch_scoreboard as fetch_sql_scoreboard;
 use tvdash_media::plex::{
     DEFAULT_ACCOUNT_URL, PlexAccount, PlexClient, StreamRequestCaps,
 };
@@ -276,6 +278,62 @@ fn widget_client() -> Result<reqwest::Client, BridgeError> {
         .user_agent("tvdash-android/0.1.0")
         .build()
         .map_err(|_| BridgeError::Unavailable)
+}
+
+#[derive(uniffi::Record)]
+pub struct ScoreboardGameInfo {
+    pub key: String,
+    pub league_label: String,
+    pub status: String,
+    pub status_text: String,
+    pub header_text: String,
+    pub away_name: String,
+    pub away_score: String,
+    pub away_leading: bool,
+    pub home_name: String,
+    pub home_score: String,
+    pub home_leading: bool,
+    pub venue: String,
+    pub broadcasts: String,
+    pub group_title: String,
+    pub group_is_live: bool,
+}
+
+#[uniffi::export]
+pub fn fetch_scoreboard_games(
+    password: String,
+    day_iso: String,
+) -> Result<Vec<ScoreboardGameInfo>, BridgeError> {
+    if password.trim().is_empty() {
+        return Err(BridgeError::Unavailable);
+    }
+    let cfg = EventsConfig::default();
+    let page = runtime()?
+        .block_on(fetch_sql_scoreboard(&cfg, &password, &day_iso, "", false))
+        .map_err(|_| BridgeError::Unreachable)?;
+    let mut out = Vec::new();
+    for group in page.groups {
+        for g in group.games {
+            out.push(ScoreboardGameInfo {
+                key: g.key,
+                league_label: g.league_label,
+                status: g.status,
+                status_text: g.status_text,
+                header_text: g.header_text,
+                away_name: g.away_name,
+                away_score: g.away_score,
+                away_leading: g.away_leading,
+                home_name: g.home_name,
+                home_score: g.home_score,
+                home_leading: g.home_leading,
+                venue: g.venue,
+                broadcasts: g.broadcasts,
+                group_title: group.title.clone(),
+                group_is_live: group.is_live,
+            });
+        }
+    }
+    Ok(out)
 }
 
 #[uniffi::export]
