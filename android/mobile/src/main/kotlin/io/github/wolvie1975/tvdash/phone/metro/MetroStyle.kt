@@ -172,19 +172,26 @@ internal fun MetroBottomBar(
 internal fun MetroTile(
     title: String,
     subtitle: String? = null,
-    subtitleColor: Color = Metro.Soft,
+    subtitleColor: Color = Color.Unspecified,
     background: Color = Metro.Tile,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null
 ) {
     val clickable = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
+    val resolvedSubtitleColor = if (subtitleColor != Color.Unspecified) {
+        subtitleColor
+    } else if (background == Metro.Accent) {
+        Color(0xFFE0F4FC)
+    } else {
+        Metro.Soft
+    }
     Column(
         modifier.background(background).then(clickable).padding(14.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         MetroText(title, size = 20, weight = FontWeight.Light, maxLines = 2)
         if (!subtitle.isNullOrBlank()) {
-            MetroText(subtitle, size = 13, color = subtitleColor, maxLines = 1)
+            MetroText(subtitle, size = 13, color = resolvedSubtitleColor, maxLines = 1)
         }
     }
 }

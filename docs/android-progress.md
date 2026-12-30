@@ -5,6 +5,18 @@ and [external-display test plan](android-test-app-spec.md).
 
 ## Resume here
 
+**Milestone 5 is built and verified on the Pixel.** Built `MetroPlayerScreen`
+with upright (video on top below status bar, tappable seek bar, Metro control
+tiles including **mini** PiP, and up-next list) and sideways (full-screen
+immersive video, auto-hiding controls after 4 s, clock and Exit icon) layouts
+sharing one persistent `SurfaceView` via `movableContentOf` so rotating never
+restarts playback. Locked non-player screens upright, enabled
+`supportsPictureInPicture` in `AndroidManifest.xml`, added `durationMs` /
+`seekTo` to `PlaybackService`, and defaulted `Metro.Accent` tile subtitles to
+`#E0F4FC` for crisp contrast. On 2026-12-30, Jason confirmed Milestone 5 looks
+great on the Pixel. Next: **Milestone 6** (Windows drawing on the TV, nav,
+zoom test, All sections, Home, player).
+
 **Milestone 4 is built and verified on the Pixel.** Added library, movie,
 show, season, episode, collection, poster, and scrobble bindings in
 `crates/mobile/src/lib.rs` (plus `fetch_poster_path` in

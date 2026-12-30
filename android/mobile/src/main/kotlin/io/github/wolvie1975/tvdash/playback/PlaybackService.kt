@@ -80,6 +80,9 @@ class PlaybackService : MediaSessionService() {
         private val _positionMs = MutableStateFlow(0L)
         val positionMs = _positionMs.asStateFlow()
 
+        private val _durationMs = MutableStateFlow(0L)
+        val durationMs = _durationMs.asStateFlow()
+
         private val _videoSize = MutableStateFlow(VideoSize.UNKNOWN)
         val videoSize = _videoSize.asStateFlow()
 
@@ -153,6 +156,14 @@ class PlaybackService : MediaSessionService() {
             p.seekTo((p.currentPosition + deltaMs).coerceAtLeast(0))
         }
 
+        fun seekTo(positionMs: Long) {
+            val service = instance ?: return
+            val offset = service.active?.hlsOffsetMs ?: 0L
+            val target = (positionMs - offset).coerceAtLeast(0)
+            service.player.seekTo(target)
+            _positionMs.value = offset + target
+        }
+
         fun currentPosition(): Long {
             val service = instance ?: return 0L
             val offset = service.active?.hlsOffsetMs ?: 0L
@@ -211,6 +222,9 @@ class PlaybackService : MediaSessionService() {
                 if (_activeItem.value != null) {
                     val offset = active?.hlsOffsetMs ?: 0L
                     _positionMs.value = offset + player.currentPosition.coerceAtLeast(0)
+                    val playerDur = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
+                    val metaDur = active?.item?.durationMs?.toLong() ?: 0L
+                    _durationMs.value = maxOf(playerDur, metaDur)
                 }
                 delay(500)
             }
@@ -322,6 +336,7 @@ class PlaybackService : MediaSessionService() {
         _streamMode.value = modeLabel
         _activeItem.value = item
         _positionMs.value = resumeMs.coerceAtLeast(0)
+        _durationMs.value = item.durationMs?.toLong() ?: 0L
         val startPosition = if (hlsOffsetMs > 0) 0L else resumeMs
         player.setMediaSource(source, startPosition)
         player.prepare()
@@ -348,6 +363,7 @@ class PlaybackService : MediaSessionService() {
         _streamMode.value = null
         _isPlaying.value = false
         _positionMs.value = 0L
+        _durationMs.value = 0L
         readyForReporting = false
         player.stop()
         player.clearMediaItems()

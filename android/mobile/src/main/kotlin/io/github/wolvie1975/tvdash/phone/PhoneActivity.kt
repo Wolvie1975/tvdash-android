@@ -1,42 +1,36 @@
 package io.github.wolvie1975.tvdash.phone
 
 import android.Manifest
+import android.app.PictureInPictureParams
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Bundle
 import android.provider.Settings
-import android.view.Display
+import android.util.Rational
 import android.view.MotionEvent
-import android.view.SurfaceView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.util.UnstableApi
-import io.github.wolvie1975.tvdash.R
 import io.github.wolvie1975.tvdash.bridge.CollectionRecord
 import io.github.wolvie1975.tvdash.bridge.ContinueItem
 import io.github.wolvie1975.tvdash.bridge.LibraryItem
@@ -51,9 +45,6 @@ import io.github.wolvie1975.tvdash.under.UnderTvScreen
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.util.Locale
-
-private val openSans = FontFamily(Font(R.font.open_sans))
 
 private sealed interface PhoneRoute {
     data object Start : PhoneRoute
@@ -75,6 +66,7 @@ private sealed interface PhoneRoute {
 class PhoneActivity : ComponentActivity() {
     private lateinit var model: PhoneModel
     private var hasLocalAccess by mutableStateOf(false)
+    private var isInPip by mutableStateOf(false)
     private var tvOffSecondsLeft by mutableStateOf<Int?>(null)
     private var tvOffJob: Job? = null
     private var presentation: TvPresentation? = null
@@ -164,6 +156,16 @@ class PhoneActivity : ComponentActivity() {
                 val showPlayer = activeItem != null && !isUnpluggedPaused(activeItem!!.id)
                 BackHandler(enabled = !showPlayer && stack.size > 1) { pop() }
 
+                // Spec 8.1 / 8.7: upright only, except the player.
+                LaunchedEffect(showPlayer) {
+                    requestedOrientation = if (showPlayer) {
+                        ActivityInfo.SCREEN_ORIENTATION_SENSOR
+                    } else {
+                        ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                    }
+                    if (!showPlayer) setImmersiveBars(false)
+                }
+
                 val showBottomBar = hasLocalAccess && model.serverName != null && !showPlayer && currentRoute != PhoneRoute.Start
                 val activeTab = when (currentRoute) {
                     PhoneRoute.Start -> MetroTab.HOME
@@ -172,7 +174,10 @@ class PhoneActivity : ComponentActivity() {
                     else -> MetroTab.LIBRARY
                 }
 
-                Column(Modifier.fillMaxSize().background(Metro.Bg).statusBarsPadding()) {
+                Column(
+                    Modifier.fillMaxSize().background(Metro.Bg)
+                        .then(if (showPlayer) Modifier else Modifier.statusBarsPadding())
+                ) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when {
                             !hasLocalAccess -> LocalAccessScreen(
@@ -181,7 +186,19 @@ class PhoneActivity : ComponentActivity() {
                                     startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
                                 }
                             )
-                            showPlayer -> PlayerScreen(model, ::exitApp)
+                            showPlayer -> MetroPlayerScreen(
+                                session = model.plexSession,
+                                titles = model.titles,
+                                busy = model.busy,
+                                error = model.error,
+                                isInPip = isInPip,
+                                onRetry = model::retryPlayback,
+                                onBack = model::returnToList,
+                                onPlayAnother = model::play,
+                                onEnterPip = ::enterPip,
+                                onExit = ::exitApp,
+                                onLandscapeChanged = ::setImmersiveBars
+                            )
                             model.serverName == null -> SignInScreen(model, ::openPlexLink, ::exitApp)
                             else -> when (currentRoute) {
                                 PhoneRoute.Start -> StartScreen(
@@ -331,11 +348,34 @@ class PhoneActivity : ComponentActivity() {
         model.setNetworkAccess(hasLocalAccess)
     }
 
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        isInPip = isInPictureInPictureMode
+    }
+
     override fun onStop() {
-        if (!isChangingConfigurations && DisplayWatcher.state.value is TvState.None) {
+        if (!isChangingConfigurations && !isInPictureInPictureMode && DisplayWatcher.state.value is TvState.None) {
             PlaybackService.pauseAndSave()
         }
         super.onStop()
+    }
+
+    private fun enterPip(aspectW: Int, aspectH: Int) {
+        val ratio = (aspectW.toFloat() / aspectH.coerceAtLeast(1).toFloat()).coerceIn(0.42f, 2.38f)
+        val params = PictureInPictureParams.Builder()
+            .setAspectRatio(Rational((ratio * 1000).toInt(), 1000))
+            .build()
+        runCatching { enterPictureInPictureMode(params) }
+    }
+
+    private fun setImmersiveBars(immersive: Boolean) {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        if (immersive) {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
     }
 
     override fun onDestroy() {
@@ -451,87 +491,4 @@ private fun SignInScreen(model: PhoneModel, openLink: () -> Boolean, onExit: () 
             }
         }
     }
-}
-
-@UnstableApi
-@Composable
-private fun PlayerScreen(model: PhoneModel, onExit: () -> Unit) {
-    val title by PlaybackService.activeItem.collectAsStateWithLifecycle()
-    val item = title ?: return
-    val playing by PlaybackService.isPlaying.collectAsStateWithLifecycle()
-    val videoSize by PlaybackService.videoSize.collectAsStateWithLifecycle()
-    val position by PlaybackService.positionMs.collectAsStateWithLifecycle()
-    val playbackError by PlaybackService.playbackError.collectAsStateWithLifecycle()
-    val streamMode by PlaybackService.streamMode.collectAsStateWithLifecycle()
-    val reportFailed by PlaybackService.progressReportFailed.collectAsStateWithLifecycle()
-    BackHandler(onBack = model::returnToList)
-
-    Column(
-        Modifier.fillMaxSize().background(Color.Black).navigationBarsPadding().padding(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.background(Metro.Tile).clickable(role = Role.Button, onClick = model::returnToList)
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-            ) { MetroText("‹ back", size = 14, color = Metro.Accent, weight = FontWeight.SemiBold) }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                MetroText(item.title, size = 17, weight = FontWeight.SemiBold, maxLines = 1)
-                streamMode?.let { MetroText(it, size = 12, color = Metro.Soft, maxLines = 1) }
-            }
-            ExitButton(onExit)
-        }
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            val failure = model.error ?: playbackError
-            if (failure != null || model.busy) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    MetroText(failure ?: "Opening title…", color = Metro.Soft)
-                    if (!model.busy) {
-                        Box(
-                            Modifier.background(Metro.Accent).clickable(role = Role.Button, onClick = model::retryPlayback)
-                                .padding(horizontal = 16.dp, vertical = 12.dp)
-                        ) { MetroText("retry playback", size = 15) }
-                    }
-                }
-            } else {
-                val aspect = if (videoSize.width > 0 && videoSize.height > 0) {
-                    videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
-                } else 16f / 9f
-                AndroidView(
-                    factory = { context ->
-                        SurfaceView(context).also { view -> PlaybackService.attach(view, Display.DEFAULT_DISPLAY) }
-                    },
-                    modifier = Modifier.aspectRatio(aspect),
-                    onRelease = { PlaybackService.detach(it) }
-                )
-            }
-        }
-        if (model.error == null && playbackError == null && !model.busy) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                SmallControl("−10 s") { PlaybackService.seekBy(-10_000) }
-                SmallControl(if (playing) "pause" else "play", primary = true, action = PlaybackService::togglePlayPause)
-                SmallControl("+30 s") { PlaybackService.seekBy(30_000) }
-                BasicText(
-                    formatTimeMs(position),
-                    style = TextStyle(color = Metro.Text, fontSize = 15.sp, fontFamily = openSans)
-                )
-            }
-        }
-        if (reportFailed) MetroText("Could not save progress to Plex.", size = 13, color = Metro.Advisory)
-    }
-}
-
-@Composable
-private fun SmallControl(label: String, primary: Boolean = false, action: () -> Unit) {
-    Box(
-        Modifier.background(if (primary) Metro.Accent else Metro.Tile)
-            .clickable(role = Role.Button, onClick = action)
-            .defaultMinSize(minHeight = 48.dp)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
-    ) { MetroText(label, size = 14) }
 }
