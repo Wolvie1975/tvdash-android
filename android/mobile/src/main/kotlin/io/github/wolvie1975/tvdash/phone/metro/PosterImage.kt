@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -32,7 +33,8 @@ internal fun PosterImage(
     path: String?,
     maxHeightPx: Int = 360,
     modifier: Modifier = Modifier,
-    fallback: Color = Metro.TileLight
+    fallback: Color = Metro.TileLight,
+    alignment: Alignment = Alignment.Center
 ) {
     val cacheKey = if (path != null) "$path@$maxHeightPx" else null
     var bitmap by remember(cacheKey) { mutableStateOf(cacheKey?.let(PosterCache::get)) }
@@ -65,6 +67,56 @@ internal fun PosterImage(
             bitmap = current.asImageBitmap(),
             contentDescription = null,
             contentScale = ContentScale.Crop,
+            alignment = alignment,
+            modifier = modifier
+        )
+    } else {
+        Box(modifier.background(fallback))
+    }
+}
+
+@Composable
+internal fun BackdropImage(
+    session: PlexSession?,
+    path: String?,
+    widthPx: Int = 1920,
+    heightPx: Int = 1080,
+    modifier: Modifier = Modifier,
+    fallback: Color = Color(0xFF0B1020),
+    alignment: Alignment = Alignment.TopCenter
+) {
+    val cacheKey = if (path != null) "bg:$path@${widthPx}x$heightPx" else null
+    var bitmap by remember(cacheKey) { mutableStateOf(cacheKey?.let(PosterCache::get)) }
+
+    LaunchedEffect(session, path, widthPx, heightPx) {
+        if (session == null || path == null || cacheKey == null) {
+            bitmap = null
+            return@LaunchedEffect
+        }
+        val cached = PosterCache.get(cacheKey)
+        if (cached != null) {
+            bitmap = cached
+            return@LaunchedEffect
+        }
+        val loaded = withContext(Dispatchers.IO) {
+            runCatching {
+                val bytes = session.backdropBytes(path, widthPx.toUInt(), heightPx.toUInt())
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            }.getOrNull()
+        }
+        if (loaded != null) {
+            PosterCache.put(cacheKey, loaded)
+            bitmap = loaded
+        }
+    }
+
+    val current = bitmap
+    if (current != null) {
+        Image(
+            bitmap = current.asImageBitmap(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alignment = alignment,
             modifier = modifier
         )
     } else {

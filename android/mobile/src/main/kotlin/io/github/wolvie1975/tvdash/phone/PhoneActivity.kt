@@ -151,7 +151,13 @@ class PhoneActivity : ComponentActivity() {
 
             val connected = tvState as? TvState.Connected
             if (connected != null && hasLocalAccess) {
-                UnderTvScreen(tvState = connected, onShowOnTv = ::showOnTv)
+                UnderTvScreen(
+                    tvState = connected,
+                    busy = model.busy,
+                    error = model.error,
+                    onRetry = model::retry,
+                    onShowOnTv = ::showOnTv
+                )
             } else {
                 val showPlayer = activeItem != null && !isUnpluggedPaused(activeItem!!.id)
                 BackHandler(enabled = !showPlayer && stack.size > 1) { pop() }
@@ -296,7 +302,8 @@ class PhoneActivity : ComponentActivity() {
                                             episodeLabel = item.episodeLabel,
                                             durationMs = item.durationMs,
                                             resumeMs = item.resumeMs,
-                                            poster = item.poster
+                                            poster = item.poster,
+                                            backdrop = null
                                         )
                                         model.playAt(c, item.resumeMs.toLong())
                                     },

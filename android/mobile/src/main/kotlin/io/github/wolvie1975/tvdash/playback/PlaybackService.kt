@@ -21,6 +21,7 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import io.github.wolvie1975.tvdash.bridge.ContinueItem
+import io.github.wolvie1975.tvdash.bridge.LibraryItem
 import io.github.wolvie1975.tvdash.bridge.PlexSession
 import io.github.wolvie1975.tvdash.bridge.ProgressState
 import io.github.wolvie1975.tvdash.bridge.StreamRequest
@@ -100,9 +101,12 @@ class PlaybackService : MediaSessionService() {
         private var unpluggedPausedAtRealtimeMs: Long = 0L
 
         /** Shared Plex catalog snapshot so TvActivity and UnderTvScreen show the same list. */
+        val plexSession = MutableStateFlow<PlexSession?>(null)
         val serverName = MutableStateFlow<String?>(null)
         val titles = MutableStateFlow<List<ContinueItem>>(emptyList())
+        val recentlyAdded = MutableStateFlow<List<LibraryItem>>(emptyList())
         var onRequestPlay: ((ContinueItem) -> Unit)? = null
+        var onRequestPlayAt: ((ContinueItem, Long) -> Unit)? = null
         var onFallbackToHls: ((ContinueItem, Long) -> Unit)? = null
 
         fun isUnpluggedBadgeVisible(itemId: String): Boolean {

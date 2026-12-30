@@ -1,0 +1,258 @@
+package io.github.wolvie1975.tvdash.tv.windows
+
+import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isPrimaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import io.github.wolvie1975.tvdash.bridge.ContinueItem
+import kotlinx.coroutines.delay
+
+@Composable
+internal fun WindowsNavBar(
+    activeSection: TvSection,
+    allSectionsOpen: Boolean,
+    focusedNavKey: String?,
+    clock: String,
+    continueItems: List<ContinueItem>,
+    onFocusKey: (String) -> Unit,
+    onSelectSection: (TvSection) -> Unit,
+    onToggleAllSections: () -> Unit
+) {
+    var previewSection by remember { mutableStateOf<TvSection?>(null) }
+
+    LaunchedEffect(focusedNavKey) {
+        val sec = TvSection.entries.firstOrNull { "nav:${it.key}" == focusedNavKey }
+        if (sec != null && !allSectionsOpen) {
+            delay(150)
+            previewSection = sec
+        } else {
+            previewSection = null
+        }
+    }
+
+    Box(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth()
+                .height(104.dp)
+                .background(Win.Nav)
+                .border(1.dp, Win.NavBorder)
+                .padding(horizontal = 32.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Left: All sections toggle
+            val allFocused = focusedNavKey == "nav:all"
+            Box(
+                Modifier.height(64.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (allSectionsOpen) Win.Button else Win.Item)
+                    .winFocusRing(allFocused, radiusDp = 12)
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (event.type == PointerEventType.Enter || event.type == PointerEventType.Move) {
+                                    onFocusKey("nav:all")
+                                } else if (event.type == PointerEventType.Press && event.buttons.isPrimaryPressed) {
+                                    onToggleAllSections()
+                                }
+                            }
+                        }
+                    }
+                    .padding(horizontal = 20.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                WinText("All sections", size = 20, weight = FontWeight.Medium)
+            }
+
+            // Middle: 7 sections
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                TvSection.entries.forEach { sec ->
+                    val isActive = !allSectionsOpen && sec == activeSection
+                    val isFocused = focusedNavKey == "nav:${sec.key}"
+                    Column(
+                        Modifier.height(64.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (isActive) Color(0x1CFFFFFF) else Color.Transparent)
+                            .winFocusRing(isFocused, radiusDp = 12)
+                            .pointerInput(sec) {
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                                        if (event.type == PointerEventType.Enter || event.type == PointerEventType.Move) {
+                                            onFocusKey("nav:${sec.key}")
+                                        } else if (event.type == PointerEventType.Press && event.buttons.isPrimaryPressed) {
+                                            onSelectSection(sec)
+                                        }
+                                    }
+                                }
+                            }
+                            .padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            WinText(sec.glyph, size = 22, color = if (isActive || isFocused) sec.color else Win.Muted)
+                            WinText(
+                                sec.label,
+                                size = 21,
+                                color = if (isActive || isFocused) Win.Text else Win.Sub,
+                                weight = if (isActive) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Box(
+                            Modifier.width(48.dp).height(4.dp)
+                                .background(if (isActive) sec.color else Color.Transparent)
+                        )
+                    }
+                }
+            }
+
+            // Right: Clock ring
+            ClockRing(clock = clock, diameterDp = 80)
+        }
+
+        // Non-focusable preview dropdown under hovered/focused nav item.
+        val pv = previewSection
+        AnimatedVisibility(
+            visible = pv != null && !allSectionsOpen,
+            enter = fadeIn(animationSpec = androidx.compose.animation.core.tween(180)) +
+                slideInVertically(animationSpec = androidx.compose.animation.core.tween(180)) { -14 },
+            exit = fadeOut(animationSpec = androidx.compose.animation.core.tween(120)),
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 112.dp)
+        ) {
+            if (pv != null) {
+                Column(
+                    Modifier.width(460.dp).winGlass(16).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    WinText(pv.label, size = 22, color = pv.color, weight = FontWeight.SemiBold)
+                    if (pv == TvSection.HOME && continueItems.isNotEmpty()) {
+                        continueItems.take(5).forEach { item ->
+                            WinText(item.title, size = 19, color = Win.Sub)
+                        }
+                    } else {
+                        WinText(pv.summary, size = 19, color = Win.Muted)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Section 4.5: All sections grid (420x225 windows, 4 top row + 3 centered bottom row). */
+@Composable
+internal fun AllSectionsGrid(
+    focusedSection: TvSection,
+    snapshots: Map<TvSection, Bitmap>,
+    onFocusSection: (TvSection) -> Unit,
+    onSelectSection: (TvSection) -> Unit
+) {
+    val firstRow = TvSection.entries.take(4)
+    val secondRow = TvSection.entries.drop(4)
+
+    Box(Modifier.fillMaxSize().background(Win.Bg)) {
+        // Row 1: x = 60 + 460 * i, y = 290
+        firstRow.forEachIndexed { idx, sec ->
+            SectionWindowCard(
+                section = sec,
+                snapshot = snapshots[sec],
+                focused = sec == focusedSection,
+                modifier = Modifier.offset(x = (60 + 460 * idx).dp, y = 290.dp),
+                onFocus = { onFocusSection(sec) },
+                onClick = { onSelectSection(sec) }
+            )
+        }
+        // Row 2: centered 3 windows, y = 615
+        val row2Width = 3 * 420 + 2 * 40
+        val startX = (1920 - row2Width) / 2
+        secondRow.forEachIndexed { idx, sec ->
+            SectionWindowCard(
+                section = sec,
+                snapshot = snapshots[sec],
+                focused = sec == focusedSection,
+                modifier = Modifier.offset(x = (startX + 460 * idx).dp, y = 615.dp),
+                onFocus = { onFocusSection(sec) },
+                onClick = { onSelectSection(sec) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionWindowCard(
+    section: TvSection,
+    snapshot: Bitmap?,
+    focused: Boolean,
+    modifier: Modifier = Modifier,
+    onFocus: () -> Unit,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier.width(420.dp)
+            .pointerInput(section) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.type == PointerEventType.Enter || event.type == PointerEventType.Move) {
+                            onFocus()
+                        }
+                    }
+                }
+            }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            ),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            Modifier.size(420.dp, 225.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Win.Window)
+                .winFocusRing(focused, radiusDp = 16, allSections = true),
+            contentAlignment = Alignment.Center
+        ) {
+            if (snapshot != null) {
+                Image(
+                    bitmap = snapshot.asImageBitmap(),
+                    contentDescription = section.label,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WinText(section.glyph, size = 48, color = section.color)
+                    WinText(section.label, size = 24, weight = FontWeight.SemiBold)
+                }
+            }
+        }
+        WinText(section.label, size = 26, weight = FontWeight.SemiBold)
+        WinText(section.summary, size = 21, color = Win.Muted)
+    }
+}

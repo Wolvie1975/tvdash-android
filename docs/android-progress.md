@@ -5,6 +5,20 @@ and [external-display test plan](android-test-app-spec.md).
 
 ## Resume here
 
+**Milestone 6 is built and verified on the Pixel + TV.** Added the Windows TV
+dashboard under `tv/windows/` (`WindowsTheme.kt` with 1920×1080 even scaler for
+1080p/4K, `WindowsNav.kt` with 104 px top nav, active pill, hover previews,
+reliable `PointerEventPass.Initial` press handling, and 4+3 **All sections**
+grid, `WindowsHome.kt` matching v1 with hero + Resume / Movie page / From start
+and 3-column bottom glass panel for Continue watching 5, Just added 2, and Last
+used 2×2 placeholder, and `WindowsPlayer.kt` with full-resolution `SurfaceView`,
+1240-wide dock, and clock ring). Added widescreen `art` backdrop loading
+(`fetch_backdrop_path` / `backdrop_bytes`) and `recently_added` in the Rust
+bridge, `Retry Plex` / error display on `UnderTvScreen`, and fixed
+`BackHandler` crash inside `TvPresentation`. On 2026-12-30, Jason confirmed
+Milestone 6 looks good on the monitor. Next: **Milestone 7** (Windows Library,
+Browse all, Movie, Show, Collections).
+
 **Milestone 5 is built and verified on the Pixel.** Built `MetroPlayerScreen`
 with upright (video on top below status bar, tappable seek bar, Metro control
 tiles including **mini** PiP, and up-next list) and sideways (full-screen

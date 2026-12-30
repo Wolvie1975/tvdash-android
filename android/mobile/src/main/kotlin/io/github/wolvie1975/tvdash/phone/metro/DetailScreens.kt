@@ -72,7 +72,8 @@ internal fun MovieDetailScreen(
             episodeLabel = null,
             durationMs = info.durationMs.takeIf { it > 0u },
             resumeMs = info.resumeMs,
-            poster = info.poster
+            poster = info.poster,
+            backdrop = null
         )
 
         Column(
@@ -295,7 +296,8 @@ internal fun SeasonScreen(
                                     episodeLabel = "S${ep.seasonIndex} · E${ep.index}",
                                     durationMs = ep.durationMs,
                                     resumeMs = ep.resumeMs,
-                                    poster = ep.poster
+                                    poster = ep.poster,
+                                    backdrop = null
                                 )
                                 onPlayEpisode(item, ep.resumeMs.toLong())
                             }

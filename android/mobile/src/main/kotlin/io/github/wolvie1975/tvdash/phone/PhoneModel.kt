@@ -2,6 +2,7 @@ package io.github.wolvie1975.tvdash.phone
 
 import android.app.Application
 import android.os.SystemClock
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -57,6 +58,7 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
 
     init {
         PlaybackService.onRequestPlay = { item -> play(item) }
+        PlaybackService.onRequestPlayAt = { item, pos -> playAt(item, pos) }
         PlaybackService.onFallbackToHls = { item, pos -> openTitle(item, pos, forceTranscode = true) }
     }
 
@@ -107,6 +109,7 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
         hasSavedSignIn = false
         session = null
         plexSession = null
+        PlaybackService.plexSession.value = null
         serverName = null
         titles = emptyList()
         sections = emptyList()
@@ -163,19 +166,22 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
 
     private suspend fun loadTitles(token: String) {
         val id = getClientId()
-        val (connected, name, rows, secs) = withContext(Dispatchers.IO) {
+        val (connected, name, rows, secs, added) = withContext(Dispatchers.IO) {
             val connection = connectPlex(id, token)
             val cw = connection.continueWatching()
             val lib = runCatching { connection.sections() }.getOrDefault(emptyList())
-            Quad(connection, connection.serverName(), cw, lib)
+            val recent = runCatching { connection.recentlyAdded(2u) }.getOrDefault(emptyList())
+            Penta(connection, connection.serverName(), cw, lib, recent)
         }
         session = connected
         plexSession = connected
+        PlaybackService.plexSession.value = connected
         serverName = name
         titles = rows
         sections = secs
         PlaybackService.serverName.value = name
         PlaybackService.titles.value = rows
+        PlaybackService.recentlyAdded.value = added
     }
 
     private fun runOperation(failure: String, requireNetwork: Boolean = true, block: suspend () -> Unit) {
@@ -189,7 +195,8 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
                 block()
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (ex: Exception) {
+                Log.w("tvdash-plex", "operation failed: ${ex.javaClass.simpleName}: ${ex.message}")
                 if (id == operationId) error = failure
             } finally {
                 if (id == operationId) {
@@ -202,9 +209,12 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
 
     override fun onCleared() {
         PlaybackService.onRequestPlay = null
+        PlaybackService.onRequestPlayAt = null
         PlaybackService.onFallbackToHls = null
         super.onCleared()
     }
 
-    private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+    private data class Penta<A, B, C, D, E>(
+        val first: A, val second: B, val third: C, val fourth: D, val fifth: E
+    )
 }

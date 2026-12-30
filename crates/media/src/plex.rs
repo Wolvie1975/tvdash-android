@@ -1423,6 +1423,21 @@ impl PlexClient {
         Ok(send(rb, "poster").await?.bytes().await?.to_vec())
     }
 
+    /// Fetch a transcoded widescreen backdrop JPEG/PNG for a server-relative Plex art path.
+    pub async fn fetch_backdrop_path(&self, art: &str, w: u32, h: u32) -> Result<Vec<u8>> {
+        if !art.starts_with('/') || art.starts_with("//") || art.contains('\\') {
+            return Err(MediaError::Protocol("expected a server-relative backdrop path".into()));
+        }
+        let rb = self.request(Method::GET, "/photo/:/transcode").query(&[
+            ("url", art.to_owned()),
+            ("width", w.clamp(320, 3840).to_string()),
+            ("height", h.clamp(180, 2160).to_string()),
+            ("minSize", "1".into()),
+            ("upscale", "1".into()),
+        ]);
+        Ok(send(rb, "backdrop").await?.bytes().await?.to_vec())
+    }
+
     pub async fn report_item_progress(
         &self, rating_key: &str, pos_ms: u64, duration_ms: Option<u64>, state: PlayState,
     ) -> Result<()> {

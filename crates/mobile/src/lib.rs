@@ -60,6 +60,7 @@ pub struct ContinueItem {
     pub duration_ms: Option<u64>,
     pub resume_ms: u64,
     pub poster: Option<String>,
+    pub backdrop: Option<String>,
 }
 
 #[derive(uniffi::Record)]
@@ -246,8 +247,14 @@ impl PlexSession {
                 duration_ms: item.duration_ms,
                 resume_ms: item.resume_ms.unwrap_or(0),
                 poster: item.poster,
+                backdrop: item.extra.art,
             })
             .collect())
+    }
+
+    pub fn recently_added(&self, limit: u32) -> Result<Vec<LibraryItem>, BridgeError> {
+        let items = runtime()?.block_on(self.client.recently_added(limit))?;
+        Ok(items.into_iter().map(to_library_item).collect())
     }
 
     pub fn sections(&self) -> Result<Vec<LibrarySection>, BridgeError> {
@@ -358,6 +365,10 @@ impl PlexSession {
 
     pub fn poster_bytes(&self, path: String, max_height: u32) -> Result<Vec<u8>, BridgeError> {
         Ok(runtime()?.block_on(self.client.fetch_poster_path(&path, max_height))?)
+    }
+
+    pub fn backdrop_bytes(&self, path: String, width: u32, height: u32) -> Result<Vec<u8>, BridgeError> {
+        Ok(runtime()?.block_on(self.client.fetch_backdrop_path(&path, width, height))?)
     }
 
     pub fn set_watched(&self, rating_key: String, watched: bool) -> Result<(), BridgeError> {

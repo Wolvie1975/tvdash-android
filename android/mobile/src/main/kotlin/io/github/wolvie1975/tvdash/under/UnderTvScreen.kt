@@ -37,6 +37,9 @@ private val clockFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.ROOT)
 @Composable
 internal fun UnderTvScreen(
     tvState: TvState.Connected,
+    busy: Boolean = false,
+    error: String? = null,
+    onRetry: () -> Unit = {},
     onShowOnTv: () -> Unit
 ) {
     val active by PlaybackService.activeItem.collectAsStateWithLifecycle()
@@ -72,9 +75,12 @@ internal fun UnderTvScreen(
             if (item == null) {
                 BasicText("Under the TV · Idle", style = TextStyle(color = muted, fontSize = 14.sp, fontFamily = inter))
                 BasicText(
-                    server ?: "Connected to Plex",
+                    server ?: if (busy) "Connecting to Plex…" else "Not connected to Plex",
                     style = TextStyle(color = ink, fontSize = 22.sp, fontFamily = inter, fontWeight = FontWeight.SemiBold)
                 )
+                error?.let {
+                    BasicText(it, style = TextStyle(color = Color(0xFFFF9A9D), fontSize = 13.sp, fontFamily = inter))
+                }
             } else {
                 BasicText(
                     if (playing) "Under the TV · Playing" else "Under the TV · Paused",
@@ -109,6 +115,15 @@ internal fun UnderTvScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 BasicText("Show on TV", style = TextStyle(color = ink, fontSize = 15.sp, fontFamily = inter))
+            }
+            if (server == null) {
+                Box(
+                    Modifier.background(accent)
+                        .clickable(role = Role.Button, onClick = onRetry)
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                ) {
+                    BasicText("Retry Plex", style = TextStyle(color = Color(0xFF11151F), fontSize = 15.sp, fontFamily = inter, fontWeight = FontWeight.SemiBold))
+                }
             }
         }
     }
