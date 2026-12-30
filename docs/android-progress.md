@@ -5,6 +5,17 @@ and [external-display test plan](android-test-app-spec.md).
 
 ## Resume here
 
+**Milestone 2 is built and verified on the Pixel + TV.** Added
+`DisplayWatcher`, `PlaybackService` (single `ExoPlayer` + `MediaSessionService`
+owning Plex timeline reporting and synchronous surface handoff), `TvActivity`
+and `TvPresentation` (plain Home and player), `UnderTvScreen`, and the 2 s
+settle + 30 s TV-off countdown (`BatteryManager.EXTRA_PLUGGED`). `PhoneModel`
+and `PhoneActivity` now use `PlaybackService` instead of `PhonePlayback`
+(removed). Added `androidx.media3:media3-session:1.11.0` to `:mobile`. On
+2026-12-29, Jason confirmed `:mobile` builds, runs, and reacts as expected on
+the Pixel and TV. Next: **Milestone 3** (stream choice and conversion for DTS,
+TrueHD, and picture subtitles).
+
 **Milestone 1 is complete and verified on the Pixel.** Jason built the ARM64
 Rust library and generated the UniFFI Kotlin bindings. Gradle compiled the real
 bindings and assembled the signed ARM64 release. The Pixel accepted the APK

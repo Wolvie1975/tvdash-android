@@ -2,6 +2,9 @@ package io.github.wolvie1975.tvdash.phone
 
 import android.app.Application
 import android.os.SystemClock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
@@ -12,16 +15,13 @@ import io.github.wolvie1975.tvdash.bridge.checkLinkCode
 import io.github.wolvie1975.tvdash.bridge.connectPlex
 import io.github.wolvie1975.tvdash.bridge.createLinkCode
 import io.github.wolvie1975.tvdash.data.PlexCredentials
-import io.github.wolvie1975.tvdash.playback.PhonePlayback
+import io.github.wolvie1975.tvdash.playback.PlaybackService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 
 @UnstableApi
 internal class PhoneModel(application: Application) : AndroidViewModel(application) {
@@ -43,20 +43,11 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
         private set
     var titles by mutableStateOf<List<ContinueItem>>(emptyList())
         private set
-    var playing by mutableStateOf<ContinueItem?>(null)
-        private set
     var error by mutableStateOf<String?>(null)
         private set
 
-    val playback = PhonePlayback(application) { message -> error = message }
-
     init {
-        viewModelScope.launch {
-            while (true) {
-                delay(10_000)
-                if (playback.player.isPlaying) playback.updateProgress(periodic = true)
-            }
-        }
+        PlaybackService.onRequestPlay = { item -> play(item) }
     }
 
     fun setNetworkAccess(allowed: Boolean) {
@@ -100,27 +91,30 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun signOut() = runOperation("Could not clear Plex credentials.", requireNetwork = false) {
-        playback.stop()
-        playing = null
+        PlaybackService.stopPlayback()
         withContext(Dispatchers.IO) { credentials.clearToken() }
         accountToken = null
         hasSavedSignIn = false
         session = null
         serverName = null
         titles = emptyList()
+        PlaybackService.serverName.value = null
+        PlaybackService.titles.value = emptyList()
         resumeOverrides.clear()
     }
 
     fun refresh() = runOperation("Could not refresh Continue Watching.") {
         val connected = session ?: return@runOperation
-        titles = withContext(Dispatchers.IO) { connected.continueWatching() }
+        val rows = withContext(Dispatchers.IO) { connected.continueWatching() }
+        titles = rows
+        PlaybackService.titles.value = rows
     }
 
     fun play(item: ContinueItem) = openTitle(item, resumePosition(item))
 
     fun retryPlayback() {
-        val item = playing ?: return
-        openTitle(item, playback.player.currentPosition.coerceAtLeast(0))
+        val item = PlaybackService.activeItem.value ?: return
+        openTitle(item, PlaybackService.currentPosition())
     }
 
     private fun openTitle(item: ContinueItem, position: Long) =
@@ -128,18 +122,18 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
             val connected = session ?: return@runOperation
             val id = getClientId()
             val stream = withContext(Dispatchers.IO) { connected.openStream(item.id) }
-            playback.start(connected, item, stream, position, id)
-            playing = item
+            PlaybackService.startStream(connected, item, stream, position, id)
         }
 
     fun returnToList() {
-        if (playing != null) operation?.cancel()
-        playing?.let {
-            val position = playback.player.currentPosition
-            if (position > 0) resumeOverrides[it.id] = position
+        val active = PlaybackService.activeItem.value
+        if (active != null) {
+            operation?.cancel()
+            val position = PlaybackService.currentPosition()
+            if (position > 0) resumeOverrides[active.id] = position
         }
-        playback.stop()
-        playing = null
+        PlaybackService.stopPlayback()
+        PlaybackService.clearError()
         error = null
     }
 
@@ -158,6 +152,8 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
         session = connected
         serverName = name
         titles = rows
+        PlaybackService.serverName.value = name
+        PlaybackService.titles.value = rows
     }
 
     private fun runOperation(failure: String, requireNetwork: Boolean = true, block: suspend () -> Unit) {
@@ -183,7 +179,7 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
     }
 
     override fun onCleared() {
-        playback.release()
+        if (PlaybackService.onRequestPlay != null) PlaybackService.onRequestPlay = null
         super.onCleared()
     }
 }
