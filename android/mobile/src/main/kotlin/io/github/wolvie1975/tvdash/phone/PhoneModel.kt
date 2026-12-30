@@ -115,6 +115,7 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
         sections = emptyList()
         PlaybackService.serverName.value = null
         PlaybackService.titles.value = emptyList()
+        PlaybackService.sections.value = emptyList()
         resumeOverrides.clear()
     }
 
@@ -181,6 +182,7 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
         sections = secs
         PlaybackService.serverName.value = name
         PlaybackService.titles.value = rows
+        PlaybackService.sections.value = secs
         PlaybackService.recentlyAdded.value = added
     }
 

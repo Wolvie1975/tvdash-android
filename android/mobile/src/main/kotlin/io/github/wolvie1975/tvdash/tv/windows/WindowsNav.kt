@@ -41,10 +41,11 @@ internal fun WindowsNavBar(
     onToggleAllSections: () -> Unit
 ) {
     var previewSection by remember { mutableStateOf<TvSection?>(null) }
+    var dismissedPreview by remember { mutableStateOf<TvSection?>(null) }
 
-    LaunchedEffect(focusedNavKey) {
+    LaunchedEffect(focusedNavKey, allSectionsOpen, activeSection) {
         val sec = TvSection.entries.firstOrNull { "nav:${it.key}" == focusedNavKey }
-        if (sec != null && !allSectionsOpen) {
+        if (sec != null && !allSectionsOpen && sec != dismissedPreview && sec != activeSection) {
             delay(150)
             previewSection = sec
         } else {
@@ -52,7 +53,20 @@ internal fun WindowsNavBar(
         }
     }
 
-    Box(Modifier.fillMaxWidth()) {
+    Box(
+        Modifier.fillMaxWidth()
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.type == PointerEventType.Exit) {
+                            previewSection = null
+                            dismissedPreview = null
+                        }
+                    }
+                }
+            }
+    ) {
         Row(
             Modifier.fillMaxWidth()
                 .height(104.dp)
@@ -75,7 +89,9 @@ internal fun WindowsNavBar(
                                 val event = awaitPointerEvent(PointerEventPass.Initial)
                                 if (event.type == PointerEventType.Enter || event.type == PointerEventType.Move) {
                                     onFocusKey("nav:all")
-                                } else if (event.type == PointerEventType.Press && event.buttons.isPrimaryPressed) {
+                                } else if (event.changes.any { it.pressed && !it.previousPressed }) {
+                                    previewSection = null
+                                    dismissedPreview = null
                                     onToggleAllSections()
                                 }
                             }
@@ -103,7 +119,9 @@ internal fun WindowsNavBar(
                                         val event = awaitPointerEvent(PointerEventPass.Initial)
                                         if (event.type == PointerEventType.Enter || event.type == PointerEventType.Move) {
                                             onFocusKey("nav:${sec.key}")
-                                        } else if (event.type == PointerEventType.Press && event.buttons.isPrimaryPressed) {
+                                        } else if (event.changes.any { it.pressed && !it.previousPressed }) {
+                                            previewSection = null
+                                            dismissedPreview = sec
                                             onSelectSection(sec)
                                         }
                                     }
@@ -175,18 +193,18 @@ internal fun AllSectionsGrid(
     val secondRow = TvSection.entries.drop(4)
 
     Box(Modifier.fillMaxSize().background(Win.Bg)) {
-        // Row 1: x = 60 + 460 * i, y = 290
+        // Row 1: x = 60 + 460 * i, y = 240
         firstRow.forEachIndexed { idx, sec ->
             SectionWindowCard(
                 section = sec,
                 snapshot = snapshots[sec],
                 focused = sec == focusedSection,
-                modifier = Modifier.offset(x = (60 + 460 * idx).dp, y = 290.dp),
+                modifier = Modifier.offset(x = (60 + 460 * idx).dp, y = 240.dp),
                 onFocus = { onFocusSection(sec) },
                 onClick = { onSelectSection(sec) }
             )
         }
-        // Row 2: centered 3 windows, y = 615
+        // Row 2: centered 3 windows, y = 580
         val row2Width = 3 * 420 + 2 * 40
         val startX = (1920 - row2Width) / 2
         secondRow.forEachIndexed { idx, sec ->
@@ -194,7 +212,7 @@ internal fun AllSectionsGrid(
                 section = sec,
                 snapshot = snapshots[sec],
                 focused = sec == focusedSection,
-                modifier = Modifier.offset(x = (startX + 460 * idx).dp, y = 615.dp),
+                modifier = Modifier.offset(x = (startX + 460 * idx).dp, y = 580.dp),
                 onFocus = { onFocusSection(sec) },
                 onClick = { onSelectSection(sec) }
             )
@@ -213,22 +231,7 @@ private fun SectionWindowCard(
 ) {
     Column(
         modifier.width(420.dp)
-            .pointerInput(section) {
-                awaitPointerEventScope {
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        if (event.type == PointerEventType.Enter || event.type == PointerEventType.Move) {
-                            onFocus()
-                        }
-                    }
-                }
-            }
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Button,
-                onClick = onClick
-            ),
+            .winInteractive(section, onFocus = onFocus, onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Box(

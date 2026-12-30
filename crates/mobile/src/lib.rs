@@ -74,6 +74,7 @@ pub struct LibraryItem {
     pub duration_ms: Option<u64>,
     pub resume_ms: u64,
     pub poster: Option<String>,
+    pub backdrop: Option<String>,
     pub summary: Option<String>,
     pub watched: bool,
 }
@@ -93,6 +94,13 @@ pub struct LetterCount {
 }
 
 #[derive(uniffi::Record)]
+pub struct PersonRecord {
+    pub name: String,
+    pub role: String,
+    pub thumb: Option<String>,
+}
+
+#[derive(uniffi::Record)]
 pub struct MovieInfo {
     pub id: String,
     pub title: String,
@@ -107,8 +115,10 @@ pub struct MovieInfo {
     pub resolution: Option<String>,
     pub audio: Option<String>,
     pub cast: Vec<String>,
+    pub people: Vec<PersonRecord>,
     pub collections: Vec<String>,
     pub poster: Option<String>,
+    pub backdrop: Option<String>,
 }
 
 #[derive(uniffi::Record)]
@@ -195,6 +205,7 @@ fn to_library_item(item: MediaItem) -> LibraryItem {
         duration_ms: item.duration_ms,
         resume_ms: item.resume_ms.unwrap_or(0),
         poster: item.poster,
+        backdrop: item.extra.art,
         summary: item.summary,
         watched,
     }
@@ -288,6 +299,20 @@ impl PlexSession {
 
     pub fn movie_detail(&self, rating_key: String) -> Result<MovieInfo, BridgeError> {
         let d = runtime()?.block_on(self.client.movie_detail(&rating_key))?;
+        let mut people: Vec<PersonRecord> = d
+            .crew
+            .iter()
+            .take(1)
+            .map(|p| PersonRecord { name: p.name.clone(), role: p.role.clone(), thumb: p.thumb.clone() })
+            .collect();
+        for p in &d.cast {
+            if people.len() >= 16 {
+                break;
+            }
+            if !people.iter().any(|existing| existing.name == p.name) {
+                people.push(PersonRecord { name: p.name.clone(), role: p.role.clone(), thumb: p.thumb.clone() });
+            }
+        }
         Ok(MovieInfo {
             id: d.item.id,
             title: d.item.title,
@@ -302,8 +327,10 @@ impl PlexSession {
             resolution: d.resolution,
             audio: d.audio,
             cast: d.cast.into_iter().map(|p| p.name).take(12).collect(),
+            people,
             collections: d.collections,
             poster: d.thumb.or(d.item.poster),
+            backdrop: d.art,
         })
     }
 
@@ -369,6 +396,10 @@ impl PlexSession {
 
     pub fn backdrop_bytes(&self, path: String, width: u32, height: u32) -> Result<Vec<u8>, BridgeError> {
         Ok(runtime()?.block_on(self.client.fetch_backdrop_path(&path, width, height))?)
+    }
+
+    pub fn person_thumb_bytes(&self, thumb: String, size: u32) -> Result<Vec<u8>, BridgeError> {
+        Ok(runtime()?.block_on(self.client.fetch_person_thumb(&thumb, size))?)
     }
 
     pub fn set_watched(&self, rating_key: String, watched: bool) -> Result<(), BridgeError> {

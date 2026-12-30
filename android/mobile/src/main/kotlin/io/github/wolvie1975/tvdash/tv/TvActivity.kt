@@ -8,21 +8,15 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -30,6 +24,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.media3.common.util.UnstableApi
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import io.github.wolvie1975.tvdash.bridge.CollectionRecord
+import io.github.wolvie1975.tvdash.bridge.ContinueItem
+import io.github.wolvie1975.tvdash.bridge.LibraryItem
+import io.github.wolvie1975.tvdash.bridge.LibrarySection
 import io.github.wolvie1975.tvdash.display.DisplayWatcher
 import io.github.wolvie1975.tvdash.display.TvState
 import io.github.wolvie1975.tvdash.display.configureTvWindow
@@ -44,7 +42,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val tvClockFmt = DateTimeFormatter.ofPattern("h:mm", Locale.US)
-private val zoomEasing = CubicBezierEasing(0.3f, 0.7f, 0.2f, 1f)
 
 internal class TvKeyController {
     var onSectionShortcut: ((TvSection) -> Unit)? = null
@@ -159,6 +156,15 @@ class TvPresentation(private val phone: PhoneActivity, tv: Display) :
         keys.handle(event) || super.dispatchKeyEvent(event)
 }
 
+private sealed interface TvSubRoute {
+    data object None : TvSubRoute
+    data class BrowseAll(val section: LibrarySection) : TvSubRoute
+    data class BrowseItems(val section: LibrarySection, val letter: String) : TvSubRoute
+    data class Movie(val id: String, val title: String) : TvSubRoute
+    data class Show(val id: String, val title: String, val poster: String?, val backdrop: String?, val summary: String?) : TvSubRoute
+    data class CollectionDetail(val collection: CollectionRecord) : TvSubRoute
+}
+
 @UnstableApi
 @Composable
 private fun WindowsTvApp(displayId: Int, keys: TvKeyController) {
@@ -167,16 +173,34 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController) {
     val session by PlaybackService.plexSession.collectAsStateWithLifecycle()
     val serverName by PlaybackService.serverName.collectAsStateWithLifecycle()
     val titles by PlaybackService.titles.collectAsStateWithLifecycle()
+    val sections by PlaybackService.sections.collectAsStateWithLifecycle()
     val recentlyAdded by PlaybackService.recentlyAdded.collectAsStateWithLifecycle()
     val unpluggedId by PlaybackService.unpluggedPausedItemId.collectAsStateWithLifecycle()
 
     var section by remember { mutableStateOf(TvSection.HOME) }
+    val subStack = remember { mutableStateListOf<TvSubRoute>() }
+    val currentSub = subStack.lastOrNull() ?: TvSubRoute.None
     var allSectionsOpen by remember { mutableStateOf(false) }
     var focusedKey by remember { mutableStateOf("btn:resume") }
     var focusedAllSection by remember { mutableStateOf(TvSection.HOME) }
+    var libraryTabKind by remember { mutableStateOf("movie") }
+    var subBackdrop by remember { mutableStateOf<Pair<String?, String?>>(null to null) }
     var dockVisible by remember { mutableStateOf(true) }
     var interactionTick by remember { mutableIntStateOf(0) }
     var clock by remember { mutableStateOf(LocalTime.now().format(tvClockFmt)) }
+
+    fun pushSub(route: TvSubRoute) { subStack.add(route) }
+    fun popSub(): Boolean = if (subStack.isNotEmpty()) { subStack.removeAt(subStack.lastIndex); true } else false
+    fun openItem(item: LibraryItem) {
+        if (item.kind == "show") pushSub(TvSubRoute.Show(item.id, item.title, item.poster, item.backdrop, item.summary))
+        else pushSub(TvSubRoute.Movie(item.id, item.title))
+    }
+    fun startPlay(item: ContinueItem, pos: Long) {
+        dockVisible = true
+        interactionTick++
+        PlaybackService.onRequestPlayAt?.invoke(item, pos)
+            ?: PlaybackService.onRequestPlay?.invoke(item)
+    }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -208,11 +232,13 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController) {
         }
         keys.onSectionShortcut = { target ->
             if (activeItem != null) PlaybackService.stopPlayback()
+            subStack.clear()
             section = target
             allSectionsOpen = false
         }
         keys.onHome = {
             if (activeItem != null) PlaybackService.stopPlayback()
+            subStack.clear()
             section = TvSection.HOME
             allSectionsOpen = false
             focusedKey = "btn:resume"
@@ -221,6 +247,7 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController) {
             when {
                 activeItem != null && dockVisible && playing -> dockVisible = false
                 activeItem != null -> PlaybackService.stopPlayback()
+                subStack.isNotEmpty() -> popSub()
                 !allSectionsOpen -> {
                     focusedAllSection = section
                     allSectionsOpen = true
@@ -249,86 +276,127 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController) {
         return
     }
 
-    val zoom by animateFloatAsState(
-        targetValue = if (allSectionsOpen) 1f else 0f,
-        animationSpec = tween(durationMillis = 600, easing = zoomEasing),
-        label = "tv-zoom"
-    )
-
     TvScaledSurface {
         Box(Modifier.fillMaxSize().background(Win.Bg)) {
-            // Full-bleed widescreen backdrop behind everything below the nav (spec 4.2).
-            val hero = remember(titles, unpluggedId) {
-                if (unpluggedId != null) titles.sortedByDescending { it.id == unpluggedId }.firstOrNull()
-                else titles.firstOrNull()
-            }
-            if (!allSectionsOpen && section == TvSection.HOME && hero != null) {
-                Box(Modifier.fillMaxSize().padding(top = 104.dp)) {
-                    if (hero.backdrop != null) {
-                        BackdropImage(
-                            session = session,
-                            path = hero.backdrop,
-                            widthPx = 1920,
-                            heightPx = 976,
-                            modifier = Modifier.fillMaxSize(),
-                            fallback = Win.Bg
-                        )
-                    } else {
-                        PosterImage(
-                            session = session,
-                            path = hero.poster,
-                            maxHeightPx = 1080,
-                            modifier = Modifier.fillMaxSize(),
-                            fallback = Win.Bg,
-                            alignment = Alignment.TopCenter
-                        )
+            if (allSectionsOpen) {
+                AllSectionsGrid(
+                    focusedSection = focusedAllSection,
+                    snapshots = emptyMap(),
+                    onFocusSection = { focusedAllSection = it },
+                    onSelectSection = { target ->
+                        subStack.clear()
+                        section = target
+                        allSectionsOpen = false
                     }
-                    Box(
-                        Modifier.fillMaxSize().background(
-                            Brush.horizontalGradient(
-                                0.0f to Color(0xD90B1020),
-                                0.42f to Color(0x8C0B1020),
-                                0.78f to Color(0x260B1020),
-                                1.0f to Color(0x400B1020)
+                )
+            } else {
+                // Full-bleed widescreen backdrop behind everything below the nav (spec 4.2).
+                val hero = remember(titles, unpluggedId) {
+                    if (unpluggedId != null) titles.sortedByDescending { it.id == unpluggedId }.firstOrNull()
+                    else titles.firstOrNull()
+                }
+                val bgArt = if (section == TvSection.HOME && currentSub == TvSubRoute.None) {
+                    hero?.backdrop
+                } else {
+                    subBackdrop.first
+                }
+                val bgPoster = if (section == TvSection.HOME && currentSub == TvSubRoute.None) {
+                    hero?.poster
+                } else {
+                    subBackdrop.second
+                }
+                if (bgArt != null || bgPoster != null) {
+                    Box(Modifier.fillMaxSize()) {
+                        if (bgArt != null) {
+                            BackdropImage(
+                                session = session,
+                                path = bgArt,
+                                widthPx = 1920,
+                                heightPx = 1080,
+                                modifier = Modifier.fillMaxSize(),
+                                fallback = Win.Bg
+                            )
+                        } else {
+                            PosterImage(
+                                session = session,
+                                path = bgPoster,
+                                maxHeightPx = 1080,
+                                modifier = Modifier.fillMaxSize(),
+                                fallback = Win.Bg,
+                                alignment = Alignment.TopCenter
+                            )
+                        }
+                        Box(
+                            Modifier.fillMaxSize().background(
+                                Brush.horizontalGradient(
+                                    0.0f to Color(0xBF0B1020),
+                                    0.42f to Color(0x730B1020),
+                                    0.78f to Color(0x1A0B1020),
+                                    1.0f to Color(0x330B1020)
+                                )
                             )
                         )
-                    )
+                    }
                 }
-            }
 
-            // All sections grid fades in as zoom approaches 1.
-            if (zoom > 0.01f) {
-                Box(Modifier.fillMaxSize().alpha(zoom)) {
-                    AllSectionsGrid(
-                        focusedSection = focusedAllSection,
-                        snapshots = emptyMap(),
-                        onFocusSection = { focusedAllSection = it },
-                        onSelectSection = { target ->
-                            section = target
-                            allSectionsOpen = false
-                        }
-                    )
-                }
-            }
-
-            // Active page area (120, 142, 1680 x 900) shrinks slightly on zoom out.
-            if (zoom < 0.99f) {
-                val pageScale = 1f - 0.55f * zoom
+                // Active page area (120, 142, 1680 x 900). Direct swap avoids frozen Crossfade layers in TvPresentation.
                 Box(
                     Modifier.offset(x = 120.dp, y = 142.dp)
                         .size(1680.dp, 900.dp)
-                        .graphicsLayer {
-                            scaleX = pageScale
-                            scaleY = pageScale
-                            alpha = 1f - zoom
-                        }
                 ) {
-                    Crossfade(
-                        targetState = section,
-                        animationSpec = tween(durationMillis = 200),
-                        label = "tv-section-fade"
-                    ) { current ->
+                    val current: Any = if (currentSub != TvSubRoute.None) currentSub else section
+                    run {
                         when (current) {
+                            is TvSubRoute.BrowseAll -> WindowsBrowseAllPage(
+                                session = session,
+                                section = current.section,
+                                focusedKey = focusedKey,
+                                onFocusKey = { focusedKey = it },
+                                onSelectLetter = { letter -> pushSub(TvSubRoute.BrowseItems(current.section, letter)) },
+                                onBack = { popSub() }
+                            )
+                            is TvSubRoute.BrowseItems -> WindowsBrowseItemsPage(
+                                session = session,
+                                section = current.section,
+                                letter = current.letter,
+                                focusedKey = focusedKey,
+                                onFocusKey = { focusedKey = it },
+                                onOpenItem = ::openItem,
+                                onBack = { popSub() }
+                            )
+                            is TvSubRoute.Movie -> WindowsMoviePage(
+                                session = session,
+                                movieId = current.id,
+                                fallbackTitle = current.title,
+                                focusedKey = focusedKey,
+                                onFocusKey = { focusedKey = it },
+                                onBackdropChanged = { art, poster -> subBackdrop = art to poster },
+                                onPlay = ::startPlay,
+                                onBack = { popSub() }
+                            )
+                            is TvSubRoute.Show -> WindowsShowPage(
+                                session = session,
+                                showId = current.id,
+                                showTitle = current.title,
+                                showPoster = current.poster,
+                                showBackdrop = current.backdrop,
+                                showSummary = current.summary,
+                                focusedKey = focusedKey,
+                                onFocusKey = { focusedKey = it },
+                                onBackdropChanged = { art, poster -> subBackdrop = art to poster },
+                                onPlayEpisode = ::startPlay,
+                                onBack = { popSub() }
+                            )
+                            is TvSubRoute.CollectionDetail -> WindowsCollectionDetailPage(
+                                session = session,
+                                collection = current.collection,
+                                focusedKey = focusedKey,
+                                onFocusKey = { focusedKey = it },
+                                onBackdropChanged = { art, poster -> subBackdrop = art to poster },
+                                onPlay = ::startPlay,
+                                onOpenMovie = ::openItem,
+                                onBack = { popSub() }
+                            )
                             TvSection.HOME -> WindowsHomePage(
                                 session = session,
                                 titles = titles,
@@ -337,15 +405,35 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController) {
                                 unpluggedId = unpluggedId,
                                 focusedKey = focusedKey,
                                 onFocusKey = { focusedKey = it },
-                                onPlay = { item, pos ->
-                                    dockVisible = true
-                                    interactionTick++
-                                    PlaybackService.onRequestPlayAt?.invoke(item, pos)
-                                        ?: PlaybackService.onRequestPlay?.invoke(item)
-                                },
-                                onOpenLibrary = { section = TvSection.LIBRARY }
+                                onPlay = ::startPlay,
+                                onOpenLibrary = {
+                                    subStack.clear()
+                                    section = TvSection.LIBRARY
+                                }
                             )
-                            else -> TvSectionPlaceholder(current)
+                            TvSection.LIBRARY -> WindowsLibraryPage(
+                                session = session,
+                                sections = sections,
+                                continueItems = titles,
+                                tabKind = libraryTabKind,
+                                onTabKindChange = { libraryTabKind = it },
+                                focusedKey = focusedKey,
+                                onFocusKey = { focusedKey = it },
+                                onBackdropChanged = { art, poster -> subBackdrop = art to poster },
+                                onOpenBrowseAll = { sec -> pushSub(TvSubRoute.BrowseAll(sec)) },
+                                onOpenItem = ::openItem,
+                                onPlayEpisode = ::startPlay
+                            )
+                            TvSection.COLLECTIONS -> WindowsCollectionsPage(
+                                session = session,
+                                sections = sections,
+                                focusedKey = focusedKey,
+                                onFocusKey = { focusedKey = it },
+                                onBackdropChanged = { art, poster -> subBackdrop = art to poster },
+                                onOpenCollection = { col -> pushSub(TvSubRoute.CollectionDetail(col)) }
+                            )
+                            is TvSection -> TvSectionPlaceholder(current)
+                            else -> TvSectionPlaceholder(section)
                         }
                     }
                 }
@@ -360,6 +448,7 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController) {
                 continueItems = titles,
                 onFocusKey = { focusedKey = it },
                 onSelectSection = { target ->
+                    subStack.clear()
                     section = target
                     allSectionsOpen = false
                 },

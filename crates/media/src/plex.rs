@@ -1438,6 +1438,29 @@ impl PlexClient {
         Ok(send(rb, "backdrop").await?.bytes().await?.to_vec())
     }
 
+    /// Fetch a cast/crew headshot (either a server-relative Plex path or an HTTPS URL).
+    pub async fn fetch_person_thumb(&self, thumb: &str, size: u32) -> Result<Vec<u8>> {
+        if thumb.starts_with("https://") {
+            let resp = self.http.get(thumb).send().await.map_err(|e| MediaError::Unreachable(e.to_string()))?;
+            if !resp.status().is_success() {
+                return Err(MediaError::NotFound);
+            }
+            return Ok(resp.bytes().await?.to_vec());
+        }
+        if !thumb.starts_with('/') || thumb.starts_with("//") || thumb.contains('\\') {
+            return Err(MediaError::Protocol("invalid thumb path".into()));
+        }
+        let s = size.clamp(64, 400);
+        let rb = self.request(Method::GET, "/photo/:/transcode").query(&[
+            ("url", thumb.to_owned()),
+            ("width", s.to_string()),
+            ("height", s.to_string()),
+            ("minSize", "1".into()),
+            ("upscale", "1".into()),
+        ]);
+        Ok(send(rb, "person thumb").await?.bytes().await?.to_vec())
+    }
+
     pub async fn report_item_progress(
         &self, rating_key: &str, pos_ms: u64, duration_ms: Option<u64>, state: PlayState,
     ) -> Result<()> {

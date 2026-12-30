@@ -5,6 +5,23 @@ and [external-display test plan](android-test-app-spec.md).
 
 ## Resume here
 
+**Milestone 7 is built and verified on the Pixel + TV.** Added
+`winInteractive` (`PointerEventPass.Initial` hover + `pressed && !previousPressed`
+click with `rememberUpdatedState`), `heroTitleSize` scaling, `AvatarImage`
+circular cast/crew headshots (`fetch_person_thumb` / `person_thumb_bytes`),
+`LibraryItem.backdrop`, and `Semaphore(4)` concurrency cap in `PosterImage.kt`.
+Built `WindowsLibrary.kt` (Movies / TV Series tabs with Continue Watching
+first, remembered tab across navigation, yellow active tabs, **Browse all**
+7×4 grid, 8-across letter items), `WindowsDetails.kt` (v1-matched Movie page
+with `1920×1080` widescreen `art` backdrop, 400 ms auto-retry + `Retry` button,
+and Show page with mouse-wheel scrollable Seasons and Episodes), and
+`WindowsCollections.kt` (6×4 Collections grid + Collection detail). Replaced
+`Crossfade` and alpha zoom overlay with direct swaps to eliminate frozen
+layers in `TvPresentation`, suppressed nav preview on active/clicked tab, and
+guarded `startService` in `PhoneActivity` against
+`BackgroundServiceStartNotAllowedException`. On 2026-12-30, Jason confirmed
+Milestone 7 looks good on the monitor. Next: **Milestone 8** (Phone under the TV).
+
 **Milestone 6 is built and verified on the Pixel + TV.** Added the Windows TV
 dashboard under `tv/windows/` (`WindowsTheme.kt` with 1920×1080 even scaler for
 1080p/4K, `WindowsNav.kt` with 104 px top nav, active pill, hover previews,

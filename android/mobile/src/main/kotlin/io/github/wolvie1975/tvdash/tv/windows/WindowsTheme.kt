@@ -7,12 +7,19 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isPrimaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -151,6 +158,29 @@ internal fun Modifier.winGlass(radiusDp: Int = 18): Modifier =
         .background(Win.Glass)
         .border(1.dp, Win.GlassEdge, RoundedCornerShape(radiusDp.dp))
 
+/** Reliable mouse hover-focus and click handler for scaled TV windows. */
+internal fun Modifier.winInteractive(
+    key: Any,
+    onFocus: () -> Unit,
+    onClick: () -> Unit,
+    enabled: Boolean = true
+): Modifier = if (!enabled) this else composed {
+    val currentOnFocus by rememberUpdatedState(onFocus)
+    val currentOnClick by rememberUpdatedState(onClick)
+    pointerInput(key) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val pressedNow = event.changes.any { it.pressed && !it.previousPressed }
+                when {
+                    pressedNow -> currentOnClick()
+                    event.type == PointerEventType.Enter || event.type == PointerEventType.Move -> currentOnFocus()
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun ClockRing(
     clock: String,
@@ -187,6 +217,13 @@ internal fun ClockRing(
         }
         WinText(clock, size = if (diameterDp >= 90) 24 else 21, weight = FontWeight.SemiBold)
     }
+}
+
+internal fun heroTitleSize(title: String, base: Int = 104): Int = when {
+    title.length > 34 -> (base * 0.56f).toInt()
+    title.length > 26 -> (base * 0.68f).toInt()
+    title.length > 18 -> (base * 0.82f).toInt()
+    else -> base
 }
 
 internal fun formatTvDurationLeft(durationMs: Long?, resumeMs: Long): String {

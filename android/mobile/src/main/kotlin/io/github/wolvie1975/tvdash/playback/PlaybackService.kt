@@ -22,6 +22,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import io.github.wolvie1975.tvdash.bridge.ContinueItem
 import io.github.wolvie1975.tvdash.bridge.LibraryItem
+import io.github.wolvie1975.tvdash.bridge.LibrarySection
 import io.github.wolvie1975.tvdash.bridge.PlexSession
 import io.github.wolvie1975.tvdash.bridge.ProgressState
 import io.github.wolvie1975.tvdash.bridge.StreamRequest
@@ -104,6 +105,7 @@ class PlaybackService : MediaSessionService() {
         val plexSession = MutableStateFlow<PlexSession?>(null)
         val serverName = MutableStateFlow<String?>(null)
         val titles = MutableStateFlow<List<ContinueItem>>(emptyList())
+        val sections = MutableStateFlow<List<LibrarySection>>(emptyList())
         val recentlyAdded = MutableStateFlow<List<LibraryItem>>(emptyList())
         var onRequestPlay: ((ContinueItem) -> Unit)? = null
         var onRequestPlayAt: ((ContinueItem, Long) -> Unit)? = null

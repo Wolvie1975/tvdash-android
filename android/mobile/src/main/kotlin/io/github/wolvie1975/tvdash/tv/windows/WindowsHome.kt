@@ -77,7 +77,7 @@ internal fun WindowsHomePage(
                 WinText(eyebrow, size = 24, color = Win.Text, weight = FontWeight.SemiBold)
                 WinText(
                     hero.title,
-                    size = if (hero.title.length > 22) 88 else 124,
+                    size = heroTitleSize(hero.title, 124),
                     weight = FontWeight.Bold,
                     letterSpacingSp = -2.5f,
                     maxLines = 2

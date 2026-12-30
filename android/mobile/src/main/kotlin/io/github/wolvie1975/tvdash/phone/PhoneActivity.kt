@@ -66,6 +66,7 @@ private sealed interface PhoneRoute {
 class PhoneActivity : ComponentActivity() {
     private lateinit var model: PhoneModel
     private var hasLocalAccess by mutableStateOf(false)
+    private var serviceStarted = false
     private var isInPip by mutableStateOf(false)
     private var tvOffSecondsLeft by mutableStateOf<Int?>(null)
     private var tvOffJob: Job? = null
@@ -79,7 +80,7 @@ class PhoneActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DisplayWatcher.start(this)
-        startService(Intent(this, PlaybackService::class.java))
+        ensurePlaybackService()
         model = ViewModelProvider(this)[PhoneModel::class.java]
 
         setContent {
@@ -351,8 +352,17 @@ class PhoneActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        ensurePlaybackService()
         hasLocalAccess = checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
         model.setNetworkAccess(hasLocalAccess)
+    }
+
+    private fun ensurePlaybackService() {
+        if (serviceStarted) return
+        runCatching {
+            startService(Intent(this, PlaybackService::class.java))
+            serviceStarted = true
+        }
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
