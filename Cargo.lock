@@ -2903,6 +2903,7 @@ dependencies = [
  "rustls-platform-verifier",
  "thiserror 2.0.21",
  "tokio",
+ "tvdash-core",
  "tvdash-media",
  "uniffi",
 ]
