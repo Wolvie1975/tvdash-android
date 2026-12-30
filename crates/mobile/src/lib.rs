@@ -3,7 +3,10 @@
 use std::sync::{Arc, LazyLock};
 
 use tokio::runtime::{Builder, Runtime};
-use tvdash_media::plex::{DEFAULT_ACCOUNT_URL, PlexAccount, PlexClient, StreamRequestCaps};
+use tvdash_core::models::{LibrarySort, MediaItem, MediaKind};
+use tvdash_media::plex::{
+    DEFAULT_ACCOUNT_URL, PlexAccount, PlexClient, StreamRequestCaps,
+};
 use tvdash_media::{MediaError, MediaSource, PlayState};
 
 uniffi::setup_scaffolding!();
@@ -50,11 +53,97 @@ pub struct LinkCode {
 #[derive(uniffi::Record)]
 pub struct ContinueItem {
     pub id: String,
+    pub kind: String,
     pub title: String,
     pub subtitle: Option<String>,
     pub episode_label: Option<String>,
     pub duration_ms: Option<u64>,
     pub resume_ms: u64,
+    pub poster: Option<String>,
+}
+
+#[derive(uniffi::Record)]
+pub struct LibraryItem {
+    pub id: String,
+    pub kind: String,
+    pub title: String,
+    pub subtitle: Option<String>,
+    pub episode_label: Option<String>,
+    pub year: Option<u32>,
+    pub duration_ms: Option<u64>,
+    pub resume_ms: u64,
+    pub poster: Option<String>,
+    pub summary: Option<String>,
+    pub watched: bool,
+}
+
+#[derive(uniffi::Record)]
+pub struct LibrarySection {
+    pub key: String,
+    pub title: String,
+    pub kind: String,
+    pub item_count: u32,
+}
+
+#[derive(uniffi::Record)]
+pub struct LetterCount {
+    pub letter: String,
+    pub count: u32,
+}
+
+#[derive(uniffi::Record)]
+pub struct MovieInfo {
+    pub id: String,
+    pub title: String,
+    pub summary: String,
+    pub year: Option<u32>,
+    pub content_rating: Option<String>,
+    pub audience_rating: Option<f32>,
+    pub genres: Vec<String>,
+    pub duration_ms: u64,
+    pub resume_ms: u64,
+    pub watched: bool,
+    pub resolution: Option<String>,
+    pub audio: Option<String>,
+    pub cast: Vec<String>,
+    pub collections: Vec<String>,
+    pub poster: Option<String>,
+}
+
+#[derive(uniffi::Record)]
+pub struct SeasonRecord {
+    pub id: String,
+    pub index: u32,
+    pub title: String,
+    pub episode_count: u32,
+    pub watched_count: u32,
+    pub poster: Option<String>,
+    pub summary: Option<String>,
+}
+
+#[derive(uniffi::Record)]
+pub struct EpisodeRecord {
+    pub id: String,
+    pub index: u32,
+    pub season_index: u32,
+    pub title: String,
+    pub summary: Option<String>,
+    pub duration_ms: Option<u64>,
+    pub resume_ms: u64,
+    pub watched: bool,
+    pub poster: Option<String>,
+}
+
+#[derive(uniffi::Record)]
+pub struct CollectionRecord {
+    pub id: String,
+    pub title: String,
+    pub item_count: u32,
+    pub watched_count: u32,
+    pub poster: Option<String>,
+    pub summary: Option<String>,
+    pub min_year: Option<i32>,
+    pub max_year: Option<i32>,
 }
 
 #[derive(uniffi::Record)]
@@ -81,6 +170,33 @@ pub enum ProgressState {
     Playing,
     Paused,
     Stopped,
+}
+
+fn kind_name(kind: MediaKind) -> String {
+    match kind {
+        MediaKind::Movie => "movie",
+        MediaKind::Series => "show",
+        MediaKind::Episode => "episode",
+        MediaKind::Other => "other",
+    }
+    .to_owned()
+}
+
+fn to_library_item(item: MediaItem) -> LibraryItem {
+    let watched = item.extra.view_count.unwrap_or(0) > 0;
+    LibraryItem {
+        id: item.id,
+        kind: kind_name(item.kind),
+        title: item.title,
+        subtitle: item.subtitle,
+        episode_label: item.episode_label,
+        year: item.extra.year,
+        duration_ms: item.duration_ms,
+        resume_ms: item.resume_ms.unwrap_or(0),
+        poster: item.poster,
+        summary: item.summary,
+        watched,
+    }
 }
 
 #[uniffi::export]
@@ -123,13 +239,129 @@ impl PlexSession {
             .into_iter()
             .map(|item| ContinueItem {
                 id: item.id,
+                kind: kind_name(item.kind),
                 title: item.title,
                 subtitle: item.subtitle,
                 episode_label: item.episode_label,
                 duration_ms: item.duration_ms,
                 resume_ms: item.resume_ms.unwrap_or(0),
+                poster: item.poster,
             })
             .collect())
+    }
+
+    pub fn sections(&self) -> Result<Vec<LibrarySection>, BridgeError> {
+        let rows = runtime()?.block_on(self.client.sections())?;
+        Ok(rows
+            .into_iter()
+            .filter(|s| s.kind == "movie" || s.kind == "show")
+            .map(|s| LibrarySection { key: s.key, title: s.title, kind: s.kind, item_count: s.item_count })
+            .collect())
+    }
+
+    pub fn random_movies(&self, section_key: String, limit: u32) -> Result<Vec<LibraryItem>, BridgeError> {
+        let rows = runtime()?.block_on(self.client.random_movies(&section_key, limit))?;
+        Ok(rows.into_iter().map(to_library_item).collect())
+    }
+
+    pub fn random_shows(&self, section_key: String, limit: u32) -> Result<Vec<LibraryItem>, BridgeError> {
+        let rows = runtime()?.block_on(self.client.unstarted_random_shows(&section_key, limit))?;
+        Ok(rows.into_iter().map(to_library_item).collect())
+    }
+
+    pub fn letter_counts(&self, section_key: String) -> Result<Vec<LetterCount>, BridgeError> {
+        let rows = runtime()?.block_on(self.client.section_letter_counts(&section_key, None))?;
+        Ok(rows.into_iter().map(|(letter, count)| LetterCount { letter, count }).collect())
+    }
+
+    pub fn browse_letter(&self, section_key: String, letter: String) -> Result<Vec<LibraryItem>, BridgeError> {
+        let rows = runtime()?.block_on(self.client.section_letter(&section_key, &letter, LibrarySort::TitleAsc, None))?;
+        Ok(rows.into_iter().map(to_library_item).collect())
+    }
+
+    pub fn movie_detail(&self, rating_key: String) -> Result<MovieInfo, BridgeError> {
+        let d = runtime()?.block_on(self.client.movie_detail(&rating_key))?;
+        Ok(MovieInfo {
+            id: d.item.id,
+            title: d.item.title,
+            summary: d.summary,
+            year: d.year,
+            content_rating: d.content_rating,
+            audience_rating: d.audience_rating,
+            genres: d.genres,
+            duration_ms: d.duration_ms,
+            resume_ms: d.view_offset_ms,
+            watched: d.view_count > 0,
+            resolution: d.resolution,
+            audio: d.audio,
+            cast: d.cast.into_iter().map(|p| p.name).take(12).collect(),
+            collections: d.collections,
+            poster: d.thumb.or(d.item.poster),
+        })
+    }
+
+    pub fn show_seasons(&self, show_key: String) -> Result<Vec<SeasonRecord>, BridgeError> {
+        let rows = runtime()?.block_on(self.client.show_seasons(&show_key))?;
+        Ok(rows
+            .into_iter()
+            .map(|s| SeasonRecord {
+                id: s.rating_key,
+                index: s.index,
+                title: s.title,
+                episode_count: s.leaf_count,
+                watched_count: s.viewed_leaf_count,
+                poster: s.thumb,
+                summary: s.summary,
+            })
+            .collect())
+    }
+
+    pub fn season_episodes(&self, season_key: String) -> Result<Vec<EpisodeRecord>, BridgeError> {
+        let rows = runtime()?.block_on(self.client.season_episodes(&season_key))?;
+        Ok(rows
+            .into_iter()
+            .map(|e| EpisodeRecord {
+                id: e.rating_key,
+                index: e.index,
+                season_index: e.season_index,
+                title: e.title,
+                summary: e.summary,
+                duration_ms: e.duration_ms,
+                resume_ms: e.view_offset_ms.unwrap_or(0),
+                watched: e.view_count > 0,
+                poster: e.thumb,
+            })
+            .collect())
+    }
+
+    pub fn collections(&self, section_key: String) -> Result<Vec<CollectionRecord>, BridgeError> {
+        let rows = runtime()?.block_on(self.client.collections(&section_key))?;
+        Ok(rows
+            .into_iter()
+            .map(|c| CollectionRecord {
+                id: c.rating_key,
+                title: c.title,
+                item_count: c.child_count,
+                watched_count: c.watched_count,
+                poster: c.thumb,
+                summary: c.summary,
+                min_year: c.min_year,
+                max_year: c.max_year,
+            })
+            .collect())
+    }
+
+    pub fn collection_items(&self, collection_key: String) -> Result<Vec<LibraryItem>, BridgeError> {
+        let (rows, _) = runtime()?.block_on(self.client.collection_entries(&collection_key))?;
+        Ok(rows.into_iter().map(to_library_item).collect())
+    }
+
+    pub fn poster_bytes(&self, path: String, max_height: u32) -> Result<Vec<u8>, BridgeError> {
+        Ok(runtime()?.block_on(self.client.fetch_poster_path(&path, max_height))?)
+    }
+
+    pub fn set_watched(&self, rating_key: String, watched: bool) -> Result<(), BridgeError> {
+        Ok(runtime()?.block_on(self.client.scrobble(&rating_key, watched))?)
     }
 
     pub fn open_stream(&self, id: String) -> Result<StreamRequest, BridgeError> {

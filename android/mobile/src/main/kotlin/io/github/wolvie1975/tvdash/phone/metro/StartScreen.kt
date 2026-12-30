@@ -1,0 +1,252 @@
+package io.github.wolvie1975.tvdash.phone.metro
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.util.UnstableApi
+import io.github.wolvie1975.tvdash.bridge.ContinueItem
+import io.github.wolvie1975.tvdash.bridge.PlexSession
+import io.github.wolvie1975.tvdash.playback.PlaybackService
+import kotlinx.coroutines.delay
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val clockFmt = DateTimeFormatter.ofPattern("h:mm", Locale.US)
+private val dateFmt = DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.US)
+
+@UnstableApi
+@Composable
+internal fun StartScreen(
+    session: PlexSession?,
+    serverName: String?,
+    titles: List<ContinueItem>,
+    busy: Boolean,
+    error: String?,
+    tvOffSecondsLeft: Int?,
+    resumePosition: (ContinueItem) -> Long,
+    onPlayContinue: (ContinueItem) -> Unit,
+    onOpenDetail: (ContinueItem) -> Unit,
+    onOpenLibrary: () -> Unit,
+    onOpenApps: () -> Unit,
+    onOpenInfo: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onRefresh: () -> Unit,
+    onExit: () -> Unit
+) {
+    val unpluggedId by PlaybackService.unpluggedPausedItemId.collectAsStateWithLifecycle()
+    var clock by remember { mutableStateOf(LocalTime.now().format(clockFmt)) }
+    var date by remember { mutableStateOf(LocalDate.now().format(dateFmt)) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            clock = LocalTime.now().format(clockFmt)
+            date = LocalDate.now().format(dateFmt)
+            delay(15_000)
+        }
+    }
+
+    val ordered = remember(titles, unpluggedId) {
+        if (unpluggedId != null) titles.sortedByDescending { it.id == unpluggedId } else titles
+    }
+    val hero = ordered.firstOrNull()
+    val others = ordered.drop(1)
+
+    Column(
+        Modifier.fillMaxSize()
+            .background(Metro.Bg)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = Metro.Margin, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(Metro.Gap)
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top
+        ) {
+            Column {
+                MetroText(clock, size = 56, weight = FontWeight.Light)
+                MetroText(date.lowercase(Locale.ROOT), size = 15, color = Metro.Soft)
+                if (tvOffSecondsLeft != null) {
+                    Spacer(Modifier.height(4.dp))
+                    MetroText("TV is off · closing (${tvOffSecondsLeft}s)", size = 13, color = Metro.Advisory)
+                }
+            }
+            ExitButton(onExit)
+        }
+
+        error?.let { MetroText(it, size = 14, color = Metro.Advisory) }
+
+        Spacer(Modifier.height(4.dp))
+
+        // Big Resume tile
+        if (hero != null) {
+            val isUnplugged = hero.id == unpluggedId && PlaybackService.isUnpluggedBadgeVisible(hero.id)
+            val resumeMs = if (isUnplugged && PlaybackService.activeItem.value?.id == hero.id) {
+                PlaybackService.currentPosition()
+            } else resumePosition(hero)
+            val progress = hero.durationMs?.takeIf { it > 0u }?.let {
+                (resumeMs.toFloat() / it.toFloat()).coerceIn(0f, 1f)
+            } ?: 0f
+
+            Box(
+                Modifier.fillMaxWidth()
+                    .height(176.dp)
+                    .background(Metro.AccentTile)
+                    .clickable(role = Role.Button) {
+                        if (isUnplugged && PlaybackService.activeItem.value?.id == hero.id) {
+                            PlaybackService.togglePlayPause()
+                        } else {
+                            onPlayContinue(hero)
+                        }
+                    }
+            ) {
+                Row(Modifier.fillMaxSize()) {
+                    PosterImage(
+                        session = session,
+                        path = hero.poster,
+                        maxHeightPx = 360,
+                        modifier = Modifier.width(118.dp).fillMaxHeight()
+                    )
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().padding(14.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            MetroText(
+                                if (isUnplugged) "unplugged · paused" else "resume",
+                                size = 12,
+                                color = if (isUnplugged) Metro.Advisory else Metro.Text,
+                                weight = FontWeight.SemiBold
+                            )
+                            MetroText(hero.title, size = 22, weight = FontWeight.Light, maxLines = 2)
+                            val sub = listOfNotNull(hero.subtitle, hero.episodeLabel).joinToString(" · ")
+                            if (sub.isNotBlank()) MetroText(sub, size = 13, color = Color(0xFFD8EBF5), maxLines = 1)
+                        }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            MetroText(
+                                if (resumeMs > 0) formatTimeMs(resumeMs) else "start",
+                                size = 13,
+                                color = Color(0xFFD8EBF5)
+                            )
+                            Box(
+                                Modifier.clickable(role = Role.Button) { onOpenDetail(hero) }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                MetroText("details", size = 12, color = Metro.Text, weight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+                if (progress > 0f) {
+                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x44000000)))
+                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress).height(4.dp).background(Metro.Text))
+                }
+            }
+        } else {
+            MetroTile(
+                title = if (busy) "loading…" else "continue watching",
+                subtitle = serverName ?: "Plex",
+                background = Metro.Tile,
+                modifier = Modifier.fillMaxWidth().height(120.dp),
+                onClick = onRefresh
+            )
+        }
+
+        // Row: Continue watching (2..n) + Library
+        Row(Modifier.fillMaxWidth().height(112.dp), horizontalArrangement = Arrangement.spacedBy(Metro.Gap)) {
+            val next = others.firstOrNull()
+            MetroTile(
+                title = next?.title ?: "refresh",
+                subtitle = if (next != null) {
+                    if (others.size > 1) "continue · 1/${others.size}" else "continue watching"
+                } else "check Plex",
+                background = Metro.TileMid,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                onClick = { if (next != null) onOpenDetail(next) else onRefresh() }
+            )
+            MetroTile(
+                title = "library",
+                subtitle = serverName ?: "movies · tv · collections",
+                subtitleColor = Color(0xFFE0F4FC),
+                background = Metro.Accent,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                onClick = onOpenLibrary
+            )
+        }
+
+        // More continue items if present
+        if (others.size > 1) {
+            Row(Modifier.fillMaxWidth().height(104.dp), horizontalArrangement = Arrangement.spacedBy(Metro.Gap)) {
+                others.drop(1).take(2).forEach { item ->
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight()
+                            .background(Metro.Tile)
+                            .clickable(role = Role.Button) { onOpenDetail(item) }
+                    ) {
+                        Row(Modifier.fillMaxSize()) {
+                            PosterImage(
+                                session = session,
+                                path = item.poster,
+                                maxHeightPx = 220,
+                                modifier = Modifier.width(68.dp).fillMaxHeight()
+                            )
+                            Column(
+                                Modifier.weight(1f).padding(10.dp),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                MetroText(item.title, size = 14, maxLines = 2)
+                                val r = resumePosition(item)
+                                if (r > 0) MetroText(formatTimeMs(r), size = 12, color = Metro.Soft)
+                            }
+                        }
+                    }
+                }
+                if (others.size == 2) Spacer(Modifier.weight(1f))
+            }
+        }
+
+        // Row: Apps + Info
+        Row(Modifier.fillMaxWidth().height(100.dp), horizontalArrangement = Arrangement.spacedBy(Metro.Gap)) {
+            MetroTile(
+                title = "apps",
+                subtitle = "coming later",
+                background = Metro.Purple,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                onClick = onOpenApps
+            )
+            MetroTile(
+                title = "information",
+                subtitle = "weather · leaf",
+                background = Metro.TileLight,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                onClick = onOpenInfo
+            )
+        }
+
+        // Settings row
+        MetroTile(
+            title = "settings",
+            subtitle = "account · playback",
+            background = Metro.Tile,
+            modifier = Modifier.fillMaxWidth().height(84.dp),
+            onClick = onOpenSettings
+        )
+
+        Spacer(Modifier.height(16.dp))
+    }
+}

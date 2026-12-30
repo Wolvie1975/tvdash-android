@@ -5,6 +5,21 @@ and [external-display test plan](android-test-app-spec.md).
 
 ## Resume here
 
+**Milestone 4 is built and verified on the Pixel.** Added library, movie,
+show, season, episode, collection, poster, and scrobble bindings in
+`crates/mobile/src/lib.rs` (plus `fetch_poster_path` in
+`crates/media/src/plex.rs`, removed unused `Stream.id` so string IDs don't
+break deserialization, and added `tvdash-core` in `crates/mobile/Cargo.toml`).
+Built the Metro phone UI under `phone/metro/` (`MetroStyle.kt`,
+`PosterImage.kt`, `StartScreen.kt`, `LibraryScreens.kt`, `DetailScreens.kt`,
+`CollectionScreens.kt`, `PlaceholderScreens.kt`) and wired full route
+navigation, bottom bar, and Canvas Exit icon in `PhoneActivity.kt` and
+`PhoneModel.kt`. On 2026-12-30, Jason verified Start, Library, Browse all,
+Letters, Movie detail, Show → Season (*2 Broke Girls*, fixed Compose
+`scrollToItem` deadlock), and Collections (*Anne Hathaway collection → Love &
+Other Drugs*). Cross-device resume check with v1 can be confirmed anytime.
+Next: **Milestone 5** (phone player, upright and sideways).
+
 **Milestone 3 is built and verified on the Pixel.** Added stream codec/profile
 deserialization and `plan_stream` / `stop_transcode` in
 `crates/media/src/plex.rs`, exposed them through `crates/mobile/src/lib.rs`,

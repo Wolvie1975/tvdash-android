@@ -1407,6 +1407,22 @@ impl PlexClient {
         Ok(())
     }
 
+    /// Fetch a transcoded poster JPEG/PNG for a server-relative Plex thumb path.
+    pub async fn fetch_poster_path(&self, thumb: &str, max_h: u32) -> Result<Vec<u8>> {
+        if !thumb.starts_with('/') || thumb.starts_with("//") || thumb.contains('\\') {
+            return Err(MediaError::Protocol("expected a server-relative poster path".into()));
+        }
+        let h = max_h.clamp(120, 1200);
+        let rb = self.request(Method::GET, "/photo/:/transcode").query(&[
+            ("url", thumb.to_owned()),
+            ("height", h.to_string()),
+            ("width", (h * 2 / 3).to_string()),
+            ("minSize", "1".into()),
+            ("upscale", "1".into()),
+        ]);
+        Ok(send(rb, "poster").await?.bytes().await?.to_vec())
+    }
+
     pub async fn report_item_progress(
         &self, rating_key: &str, pos_ms: u64, duration_ms: Option<u64>, state: PlayState,
     ) -> Result<()> {
@@ -1942,7 +1958,6 @@ struct Part {
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct Stream {
-    id: Option<u64>,
     stream_type: Option<u32>,
     codec: Option<String>,
     profile: Option<String>,

@@ -21,6 +21,7 @@ required-features = ["bindgen"]
 [dependencies]
 thiserror.workspace = true
 tokio.workspace = true
+tvdash-core.workspace = true
 tvdash-media.workspace = true
 uniffi = "0.31"
 

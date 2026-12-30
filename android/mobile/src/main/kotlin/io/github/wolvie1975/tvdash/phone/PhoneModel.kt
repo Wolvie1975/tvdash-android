@@ -9,6 +9,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
 import io.github.wolvie1975.tvdash.bridge.ContinueItem
+import io.github.wolvie1975.tvdash.bridge.LibrarySection
 import io.github.wolvie1975.tvdash.bridge.LinkCode
 import io.github.wolvie1975.tvdash.bridge.PlexSession
 import io.github.wolvie1975.tvdash.bridge.checkLinkCode
@@ -46,6 +47,10 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
     var serverName by mutableStateOf<String?>(null)
         private set
     var titles by mutableStateOf<List<ContinueItem>>(emptyList())
+        private set
+    var sections by mutableStateOf<List<LibrarySection>>(emptyList())
+        private set
+    var plexSession by mutableStateOf<PlexSession?>(null)
         private set
     var error by mutableStateOf<String?>(null)
         private set
@@ -101,8 +106,10 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
         accountToken = null
         hasSavedSignIn = false
         session = null
+        plexSession = null
         serverName = null
         titles = emptyList()
+        sections = emptyList()
         PlaybackService.serverName.value = null
         PlaybackService.titles.value = emptyList()
         resumeOverrides.clear()
@@ -116,6 +123,8 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun play(item: ContinueItem) = openTitle(item, resumePosition(item))
+
+    fun playAt(item: ContinueItem, positionMs: Long) = openTitle(item, positionMs.coerceAtLeast(0))
 
     fun retryPlayback() {
         val item = PlaybackService.activeItem.value ?: return
@@ -154,13 +163,17 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
 
     private suspend fun loadTitles(token: String) {
         val id = getClientId()
-        val (connected, name, rows) = withContext(Dispatchers.IO) {
+        val (connected, name, rows, secs) = withContext(Dispatchers.IO) {
             val connection = connectPlex(id, token)
-            Triple(connection, connection.serverName(), connection.continueWatching())
+            val cw = connection.continueWatching()
+            val lib = runCatching { connection.sections() }.getOrDefault(emptyList())
+            Quad(connection, connection.serverName(), cw, lib)
         }
         session = connected
+        plexSession = connected
         serverName = name
         titles = rows
+        sections = secs
         PlaybackService.serverName.value = name
         PlaybackService.titles.value = rows
     }
@@ -192,4 +205,6 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
         PlaybackService.onFallbackToHls = null
         super.onCleared()
     }
+
+    private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 }
