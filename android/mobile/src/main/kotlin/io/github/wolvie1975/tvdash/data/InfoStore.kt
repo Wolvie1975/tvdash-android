@@ -100,7 +100,16 @@ internal object InfoStore {
     }
 
     suspend fun searchCity(query: String): List<PlaceInfo> = withContext(Dispatchers.IO) {
-        runCatching { geocodePlace(query) }.getOrDefault(emptyList())
+        val raw = query.trim()
+        if (raw.isEmpty()) return@withContext emptyList()
+        // Open-Meteo geocoding returns no matches when given "City, ST" with a comma/state.
+        val parts = raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        val cityOnly = parts.firstOrNull() ?: raw
+        val qualifier = parts.getOrNull(1)?.lowercase(Locale.US)
+        val results = runCatching { geocodePlace(cityOnly) }.getOrNull()
+            ?: runCatching { geocodePlace(raw) }.getOrDefault(emptyList())
+        if (qualifier.isNullOrBlank()) results
+        else results.sortedByDescending { it.label.lowercase(Locale.US).contains(qualifier) }
     }
 
     suspend fun refresh() {

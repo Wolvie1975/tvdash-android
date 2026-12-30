@@ -41,6 +41,7 @@ import io.github.wolvie1975.tvdash.bridge.ContinueItem
 import io.github.wolvie1975.tvdash.bridge.LibraryItem
 import io.github.wolvie1975.tvdash.bridge.LibrarySection
 import io.github.wolvie1975.tvdash.bridge.SeasonRecord
+import io.github.wolvie1975.tvdash.data.AppSettings
 import io.github.wolvie1975.tvdash.data.InfoStore
 import io.github.wolvie1975.tvdash.display.DisplayWatcher
 import io.github.wolvie1975.tvdash.display.TvState
@@ -87,6 +88,7 @@ class PhoneActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DisplayWatcher.start(this)
+        AppSettings.init(this)
         InfoStore.init(this)
         ensurePlaybackService()
         io.github.wolvie1975.tvdash.data.StreamingApps.onLaunchedOnTv = {
@@ -342,7 +344,7 @@ class PhoneActivity : ComponentActivity() {
                                 )
                                 PhoneRoute.Apps -> AppsScreen(::pop, ::exitApp)
                                 PhoneRoute.Info -> InformationScreen(::pop, ::exitApp)
-                                PhoneRoute.Settings -> SettingsScreen(
+                                PhoneRoute.Settings -> MetroSettingsScreen(
                                     serverName = model.serverName,
                                     onRefresh = {
                                         model.refresh()
@@ -431,7 +433,7 @@ class PhoneActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun exitApp() {
+    internal fun exitApp() {
         cancelTvOffCountdown()
         dismissPresentation()
         PlaybackService.pauseAndSave()

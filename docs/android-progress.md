@@ -5,6 +5,18 @@ and [external-display test plan](android-test-app-spec.md).
 
 ## Resume here
 
+**Milestone 12 is built and verified on the Pixel + TV.** Added shared
+persisted `AppSettings.kt` (no UI switcher — Windows is always TV, Metro is
+always phone), `WindowsSettings.kt` (glass frame with 8 colored cards: Display,
+Accounts, Apps, Sports, Playback, Phone under the TV, About, Quit tvdash with
+confirm dialog, plus inline TV weather city search), and `SettingsScreens.kt`
+(`MetroSettingsScreen` with 8 pages: Accounts, Playback, Apps, Sports, TV
+screen, Under the TV, Look, About — including weather city search handling
+`"City, ST"`, Leaf URL, MyNewsFeed scores URL, accent color presets, Screen
+saver shortcut, and Show games tile toggle). Wired `onQuit` from `TvPresentation`
+to `PhoneActivity.exitApp()`. On 2026-12-30, Jason confirmed Milestone 12 works.
+Next: **Milestone 13** (Home Screen widget + both screensavers).
+
 **Milestone 11 is built and verified on the Pixel + TV.** Ported the
 hardware-tested `NoticeWatcher` (`NotificationListenerService` for default
 Messages and Phone apps, never storing or logging message text) into

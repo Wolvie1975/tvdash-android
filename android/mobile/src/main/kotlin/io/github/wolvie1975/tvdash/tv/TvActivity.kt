@@ -1,6 +1,7 @@
 package io.github.wolvie1975.tvdash.tv
 
 import android.app.Presentation
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.Display
@@ -124,7 +125,11 @@ class TvActivity : ComponentActivity() {
             LaunchedEffect(state) {
                 if ((state as? TvState.Connected)?.displayId != display?.displayId) finish()
             }
-            WindowsTvApp(tv.displayId, keys)
+            WindowsTvApp(tv.displayId, keys) {
+                PlaybackService.pauseAndSave()
+                stopService(Intent(this, PlaybackService::class.java))
+                finishAndRemoveTask()
+            }
             BackHandler { keys.onEscape?.invoke() }
         }
     }
@@ -153,7 +158,11 @@ class TvPresentation(private val phone: PhoneActivity, tv: Display) :
         val screen = ComposeView(context)
         screen.setViewTreeLifecycleOwner(phone)
         screen.setViewTreeSavedStateRegistryOwner(phone)
-        screen.setContent { WindowsTvApp(display.displayId, keys) }
+        screen.setContent {
+            WindowsTvApp(display.displayId, keys) {
+                phone.exitApp()
+            }
+        }
         onBackInvokedDispatcher.registerOnBackInvokedCallback(
             android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT
         ) { keys.onEscape?.invoke() }
@@ -177,7 +186,7 @@ private sealed interface TvSubRoute {
 
 @UnstableApi
 @Composable
-private fun WindowsTvApp(displayId: Int, keys: TvKeyController) {
+private fun WindowsTvApp(displayId: Int, keys: TvKeyController, onQuit: () -> Unit) {
     val activeItem by PlaybackService.activeItem.collectAsStateWithLifecycle()
     val playing by PlaybackService.isPlaying.collectAsStateWithLifecycle()
     val session by PlaybackService.plexSession.collectAsStateWithLifecycle()
@@ -473,6 +482,12 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController) {
                                 onFocusKey = { focusedKey = it },
                                 onBackdropChanged = { art, poster -> subBackdrop = art to poster },
                                 onOpenCollection = { col -> pushSub(TvSubRoute.CollectionDetail(col)) }
+                            )
+                            TvSection.SETTINGS -> WindowsSettingsPage(
+                                serverName = serverName,
+                                focusedKey = focusedKey,
+                                onFocusKey = { focusedKey = it },
+                                onQuit = onQuit
                             )
                             is TvSection -> TvSectionPlaceholder(current)
                             else -> TvSectionPlaceholder(section)
