@@ -26,8 +26,9 @@ internal fun ScoreboardScreen(onBack: () -> Unit, onExit: () -> Unit) {
     val busy by SportsStore.busy.collectAsStateWithLifecycle()
     val error by SportsStore.error.collectAsStateWithLifecycle()
     var launchError by remember { mutableStateOf<String?>(null) }
+    var refreshTick by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(settings.sportsDbUrl) {
+    LaunchedEffect(settings.sportsDbUrl, refreshTick) {
         if (settings.sportsDbUrl.isNotBlank()) {
             SportsStore.refresh(0)
         }
@@ -47,6 +48,32 @@ internal fun ScoreboardScreen(onBack: () -> Unit, onExit: () -> Unit) {
                 .padding(horizontal = Metro.Margin),
             verticalArrangement = Arrangement.spacedBy(Metro.Gap)
         ) {
+            if (settings.sportsDbUrl.isNotBlank()) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val liveCount = games.count { it.status == "live" || it.groupIsLive }
+                    MetroText(
+                        when {
+                            busy -> "refreshing…"
+                            liveCount > 0 -> "$liveCount live"
+                            games.isNotEmpty() -> "${games.size} games today"
+                            else -> "today's games"
+                        },
+                        size = 13,
+                        color = if (liveCount > 0) Color(0xFFFF8A95) else Metro.Soft
+                    )
+                    Box(
+                        Modifier.background(Metro.TileMid)
+                            .clickable(role = Role.Button) { refreshTick++ }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        MetroText(if (busy) "…" else "↻ refresh", size = 13, color = Metro.Accent, weight = FontWeight.SemiBold)
+                    }
+                }
+            }
             error?.let { MetroText(it, size = 14, color = Metro.Advisory) }
             launchError?.let { MetroText(it, size = 14, color = Metro.Advisory) }
 

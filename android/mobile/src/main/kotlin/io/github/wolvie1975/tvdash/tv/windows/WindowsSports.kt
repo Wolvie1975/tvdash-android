@@ -42,14 +42,15 @@ internal fun WindowsSportsPage(
     val error by SportsStore.error.collectAsStateWithLifecycle()
 
     var dayOffset by remember { mutableIntStateOf(0) }
+    var refreshTick by remember { mutableIntStateOf(0) }
     var launchError by remember { mutableStateOf<String?>(null) }
     val dateLabel = remember(dayOffset) {
         LocalDate.now().plusDays(dayOffset.toLong()).format(sportsDateFmt)
     }
     val hasPassword = settings.sportsDbUrl.isNotBlank()
 
-    // Refresh when day or password changes, and auto-refresh every 60 s while games are live (else 10 min).
-    LaunchedEffect(dayOffset, settings.sportsDbUrl) {
+    // Refresh when day, password, or manual refresh changes, and auto-refresh every 60 s while games are live (else 10 min).
+    LaunchedEffect(dayOffset, settings.sportsDbUrl, refreshTick) {
         if (!hasPassword) return@LaunchedEffect
         while (true) {
             SportsStore.refresh(dayOffset)
@@ -90,18 +91,28 @@ internal fun WindowsSportsPage(
                 WinTabButton("›", active = false, focused = focusedKey == "sp:next",
                     onFocus = { onFocusKey("sp:next") }) { dayOffset++ }
             }
-            val liveCount = games.count { it.status == "live" || it.groupIsLive }
-            WinText(
-                when {
-                    busy && games.isEmpty() -> "Loading scores…"
-                    liveCount > 0 -> "$liveCount live"
-                    games.isNotEmpty() -> "${games.size} games"
-                    else -> "MyNewsFeed SQL Server"
-                },
-                size = 20,
-                color = if (liveCount > 0) Win.Live else Win.Muted,
-                weight = if (liveCount > 0) FontWeight.SemiBold else FontWeight.Normal
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                val liveCount = games.count { it.status == "live" || it.groupIsLive }
+                WinText(
+                    when {
+                        busy && games.isEmpty() -> "Loading scores…"
+                        liveCount > 0 -> "$liveCount live"
+                        games.isNotEmpty() -> "${games.size} games"
+                        else -> "MyNewsFeed SQL Server"
+                    },
+                    size = 20,
+                    color = if (liveCount > 0) Win.Live else Win.Muted,
+                    weight = if (liveCount > 0) FontWeight.SemiBold else FontWeight.Normal
+                )
+                if (hasPassword) {
+                    WinTabButton(
+                        label = if (busy) "Refreshing…" else "↻ Refresh",
+                        active = false,
+                        focused = focusedKey == "sp:refresh",
+                        onFocus = { onFocusKey("sp:refresh") }
+                    ) { refreshTick++ }
+                }
+            }
         }
 
         launchError?.let { WinText(it, size = 20, color = Win.Live) }

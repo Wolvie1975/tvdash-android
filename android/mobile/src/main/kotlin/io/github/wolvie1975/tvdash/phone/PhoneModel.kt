@@ -57,6 +57,17 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
         private set
 
     init {
+        // Hydrate immediately from PlaybackService if a live session already exists.
+        val existingSession = PlaybackService.plexSession.value
+        val existingServer = PlaybackService.serverName.value
+        if (existingSession != null && existingServer != null) {
+            session = existingSession
+            plexSession = existingSession
+            serverName = existingServer
+            titles = PlaybackService.titles.value
+            sections = PlaybackService.sections.value
+            hasSavedSignIn = true
+        }
         PlaybackService.onRequestPlay = { item -> play(item) }
         PlaybackService.onRequestPlayAt = { item, pos -> playAt(item, pos) }
         PlaybackService.onFallbackToHls = { item, pos -> openTitle(item, pos, forceTranscode = true) }

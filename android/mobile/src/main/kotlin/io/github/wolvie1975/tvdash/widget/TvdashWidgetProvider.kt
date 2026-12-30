@@ -22,7 +22,8 @@ internal data class WidgetSnapshot(
     val upNextTitle: String = "",
     val upNextMeta: String = "",
     val infoLine: String = "Weather loading…",
-    val leafCharging: Boolean = false
+    val leafCharging: Boolean = false,
+    val gamesLine: String = "games"
 )
 
 /** Persists last good data so the Home Screen widget is never blank after restart or exit. */
@@ -36,6 +37,7 @@ internal object TvdashWidgetStore {
             .putString("up_next_meta", snap.upNextMeta)
             .putString("info_line", snap.infoLine)
             .putBoolean("leaf_charging", snap.leafCharging)
+            .putString("games_line", snap.gamesLine)
             .apply()
         TvdashWidgetProvider.refreshAll(context)
     }
@@ -47,7 +49,8 @@ internal object TvdashWidgetStore {
             upNextTitle = p.getString("up_next_title", "") ?: "",
             upNextMeta = p.getString("up_next_meta", "") ?: "",
             infoLine = p.getString("info_line", "Weather & Leaf") ?: "Weather & Leaf",
-            leafCharging = p.getBoolean("leaf_charging", false)
+            leafCharging = p.getBoolean("leaf_charging", false),
+            gamesLine = p.getString("games_line", "games") ?: "games"
         )
     }
 }
@@ -75,7 +78,7 @@ class TvdashWidgetProvider : AppWidgetProvider() {
 
         private fun openIntent(context: Context, reqCode: Int, route: String): PendingIntent {
             val intent = Intent(context, PhoneActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 putExtra("tvdash_route", route)
             }
             return PendingIntent.getActivity(
@@ -121,6 +124,7 @@ class TvdashWidgetProvider : AppWidgetProvider() {
                 }
             }
             views.setTextViewText(R.id.widget_info, infoText)
+            views.setTextViewText(R.id.widget_games_text, snap.gamesLine.ifBlank { "games" })
             views.setOnClickPendingIntent(R.id.widget_resume, openIntent(context, 1, "start"))
             views.setOnClickPendingIntent(R.id.widget_info_tile, openIntent(context, 2, "info"))
             views.setOnClickPendingIntent(R.id.widget_sports, openIntent(context, 5, "sports"))

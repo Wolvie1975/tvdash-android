@@ -73,6 +73,7 @@ private sealed interface PhoneRoute {
 @UnstableApi
 class PhoneActivity : ComponentActivity() {
     private lateinit var model: PhoneModel
+    private val pendingRoute = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     private var hasLocalAccess by mutableStateOf(false)
     private var serviceStarted = false
     private var isInPip by mutableStateOf(false)
@@ -118,6 +119,19 @@ class PhoneActivity : ComponentActivity() {
                     "apps" -> list.add(PhoneRoute.Apps)
                 }
                 list
+            }
+            val newWidgetRoute by pendingRoute.collectAsStateWithLifecycle()
+            LaunchedEffect(newWidgetRoute) {
+                val r = newWidgetRoute ?: return@LaunchedEffect
+                stack.clear()
+                stack.add(PhoneRoute.Start)
+                when (r) {
+                    "info" -> stack.add(PhoneRoute.Info)
+                    "sports" -> stack.add(PhoneRoute.Sports)
+                    "library" -> stack.add(PhoneRoute.Library)
+                    "apps" -> stack.add(PhoneRoute.Apps)
+                }
+                pendingRoute.value = null
             }
             val currentRoute = stack.lastOrNull() ?: PhoneRoute.Start
 
@@ -184,10 +198,23 @@ class PhoneActivity : ComponentActivity() {
             // Keep the Home Screen widget snapshot warm without overwriting good data during startup/reconnect.
             val weather by InfoStore.weather.collectAsStateWithLifecycle()
             val leaf by InfoStore.leaf.collectAsStateWithLifecycle()
-            LaunchedEffect(model.serverName, model.titles, weather, leaf) {
+            val sportsGames by io.github.wolvie1975.tvdash.data.SportsStore.games.collectAsStateWithLifecycle()
+            val appSettings by AppSettings.state.collectAsStateWithLifecycle()
+            LaunchedEffect(appSettings.sportsDbUrl) {
+                if (appSettings.sportsDbUrl.isNotBlank()) {
+                    io.github.wolvie1975.tvdash.data.SportsStore.refresh(0)
+                }
+            }
+            LaunchedEffect(model.serverName, model.titles, weather, leaf, sportsGames) {
                 val existing = io.github.wolvie1975.tvdash.widget.TvdashWidgetStore.load(this@PhoneActivity)
                 val top = model.titles.firstOrNull()
                 val info = InfoStore.shortLeafText().ifBlank { InfoStore.shortWeatherText() }.ifBlank { existing.infoLine }
+                val liveCount = sportsGames.count { it.status == "live" || it.groupIsLive }
+                val gamesLine = when {
+                    liveCount > 0 -> "$liveCount live"
+                    sportsGames.isNotEmpty() -> "${sportsGames.size} today"
+                    else -> existing.gamesLine.ifBlank { "games" }
+                }
                 if (model.serverName != null && top != null) {
                     val left = top.durationMs?.takeIf { it > 0u }?.let { dur ->
                         val mins = ((dur.toLong() - top.resumeMs.toLong()).coerceAtLeast(0L) / 60_000L)
@@ -200,7 +227,8 @@ class PhoneActivity : ComponentActivity() {
                             upNextTitle = top.title,
                             upNextMeta = left,
                             infoLine = info,
-                            leafCharging = leaf?.charging == true
+                            leafCharging = leaf?.charging == true,
+                            gamesLine = gamesLine
                         )
                     )
                     val session = model.plexSession
@@ -219,13 +247,14 @@ class PhoneActivity : ComponentActivity() {
                             io.github.wolvie1975.tvdash.widget.TvdashWidgetProvider.refreshAll(this@PhoneActivity)
                         }
                     }
-                } else if (info != existing.infoLine || (leaf?.charging == true) != existing.leafCharging) {
+                } else if (info != existing.infoLine || (leaf?.charging == true) != existing.leafCharging || gamesLine != existing.gamesLine) {
                     io.github.wolvie1975.tvdash.widget.TvdashWidgetStore.save(
                         this@PhoneActivity,
                         existing.copy(
                             signedIn = existing.signedIn || model.serverName != null,
                             infoLine = info,
-                            leafCharging = leaf?.charging == true
+                            leafCharging = leaf?.charging == true,
+                            gamesLine = gamesLine
                         )
                     )
                 }
@@ -441,6 +470,12 @@ class PhoneActivity : ComponentActivity() {
     override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
         if (ev?.action == MotionEvent.ACTION_DOWN) cancelTvOffCountdown()
         return super.dispatchTouchEvent(ev)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra("tvdash_route")?.let { pendingRoute.value = it }
     }
 
     override fun onResume() {
