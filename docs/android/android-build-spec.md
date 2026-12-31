@@ -27,7 +27,7 @@ Written 2026-12-24, monitor part rewritten 2026-12-31, for a coding agent. Branc
 
 | File | What it holds |
 |---|---|
-| [`screens/`](screens/) | TV: `tv-01` to `tv-18`, 1920 × 1080, each dark and as `-light`. Phone: drawn at 390 × 844 dp, saved at 2× |
+| [`screens/`](screens/) | TV: `tv-01` to `tv-19`, 1920 × 1080, each dark and as `-light`. Phone: drawn at 390 × 844 dp, saved at 2× |
 | [`screensavers.html`](screensavers.html) | Both screensavers, moving. The TV's is in the old colors |
 | [`measurements.csv`](measurements.csv) | Position, size, font, color and corner radius of everything on the **phone** screens. **Use it for exact numbers there.** For the TV, the numbers are in sections 4 and 5 |
 | [`../android-test-app-spec.md`](../android-test-app-spec.md) | The test app that comes first |
@@ -335,7 +335,7 @@ Home · Apps · Information · Library · Collections · Sports · Settings, spr
 
 - **Place:** top right on every page, Home too, so it never jumps: 1400, 32, 488 × 274, radius 40, an outline of 5 px in `primary`. On it: **Pause**, **Close**, the title and the time left. Close stops it and saves the place.
 - **The page makes room.** Its area is 1196 wide (x 180 to 1376) instead of 1708. The column on the right holds the video, then the clock (circle of 232) and the weather at y 330, the Leaf at 586, 212 high, and the live or next game at 822, 226 high. The status pill goes. Home already has the place, so nothing moves there. **The video never covers anything.**
-- **What gives way:** rows and grids show fewer across (a letter's posters 4 instead of 6, the Library's groups 2 titles instead of 3, letters 5, apps 3, games 3, people 5). Pages in two parts: the left one gets 380 wide and the right one 792. Information leaves out its Leaf and texts panels, because the column shows the Leaf and the dock the counts. A click on the Leaf there turns the alarm on.
+- **What gives way:** rows and grids show fewer across (Browse all 6 instead of 9, the Library's groups 2 titles instead of 3, apps 3, games 3, people 5). Pages in two parts: the left one gets 380 wide and the right one 792. Information leaves out its Leaf and texts panels, because the column shows the Leaf and the dock the counts. A click on the Leaf there turns the alarm on.
 - A click on the video, or **V**, makes it full screen again: 300 ms, `cubic-bezier(0.3, 0.7, 0.2, 1)`.
 - **It's the same player and the same `SurfaceView`**, moved and resized. Never make a second one, and never restart the video. A `SurfaceView` can't be clipped, so draw the round corners over it in `bg`.
 - Playing something else replaces it, and saves the old one's place.
@@ -467,7 +467,7 @@ Only a launcher: no games, news or suggestions. Games are in Sports, on Home and
 
 ### 5.4 Library and Browse all
 
-<img src="screens/tv-06-library.png" width="480"> <img src="screens/tv-18-library-movies.png" width="480"> <img src="screens/tv-07-browse-all.png" width="480">
+<img src="screens/tv-06-library.png" width="480"> <img src="screens/tv-18-library-movies.png" width="480"> <img src="screens/tv-07-browse-all.png" width="480"> <img src="screens/tv-19-browse-tv.png" width="480">
 
 **Library**
 
@@ -478,17 +478,22 @@ Only a launcher: no games, news or suggestions. Games are in Sports, on Home and
   - TV series: Continue watching · Start watching (numbered 1 to 3) · Recently released.
   - Movies: Continue watching · Recently added · Recently released.
 - No names under the posters. The poster has its own, and the big picture names the highlighted one. Without a poster: `box-high` with the title. A started title has a bar at the bottom, 6 high.
-- **A click on a group's heading** opens all of it, in the layout of a letter in Browse all. The heading takes focus with ↑ from its posters.
+- **A click on a group's heading** opens all of it, in Browse all's layout. The heading takes focus with ↑ from its posters.
 - Fewer than three: leave the places empty. An empty group goes, and the others keep their size and move left.
 - ←→ go through all nine, ↑ from a heading goes to Resume. A click on a poster opens its page.
 - With a video in the corner: each group has two titles, and the groups are 76 apart. The picture is 1196 wide, its title 96.
 
 **Browse all**
 
-- 7 × 4 tiles, 213 high: All, #, A to Z, each with its number of titles. A letter without titles is at 40% and is skipped.
-- A click opens the letter: the big picture of 372, and under it 6 posters across, 372 high, with name and year, `1 of 11` on the right, and **Back**. This one scrolls.
-- **All** is 10 random titles in A to Z order, new on every visit.
-- Typing a letter jumps to it. Here and on Collections that includes G and V, so glance and the video need the mouse on those pages. Ignore "The", "A" and "An" when sorting, as Plex does (`titleSort`).
+- One screen, the same for **Movies** and **TV series**, the tabs beside the title. Then the letter and its range, `B, 1 to 27 of 63`, or `S, 21 shows` when all of it fits.
+- **Letters:** a bar at 180, 140, 1708 × 64, radius 32: All, #, A to Z, at 26 / 600. The open one is a pill in `primary`. A letter without titles is at 35% and is skipped. A click, or ←→ while the bar has focus, opens a letter: the posters fade in 200 ms.
+- **Posters:** 9 across and 3 down from y 224, 175 × 264, radius 26, 16 apart. No names under them. Watched: a check in a dark circle of 36 at the top right. Started: a bar at the bottom.
+- **More than 27:** the wheel, or ↓ from the last row, turns to the next 27, and ↑ goes back. It turns whole pages and never stops halfway.
+- **All** is 27 random titles in A to Z order, new on every visit. The page opens on the letter used last, and on All the first time.
+- With a video in the corner: 6 across, so 18 titles, and the letters are in two rows. The posters then start at y 292 and are 175 × 241.
+- A click on a poster opens its page. Back from there returns to the same poster.
+- Typing a letter opens it. Here and on Collections that includes G, V and T, so glance and the video need the mouse on those pages. Ignore "The", "A" and "An" when sorting, as Plex does (`titleSort`).
+- **A group's full list** (from its heading in the Library) uses the same page without the letters: the posters start at y 140, and the title is the group's name.
 
 ### 5.5 Movie
 
