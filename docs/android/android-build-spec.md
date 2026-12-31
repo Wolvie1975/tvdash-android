@@ -335,7 +335,7 @@ Home · Apps · Information · Library · Collections · Sports · Settings, spr
 
 - **Place:** top right on every page, Home too, so it never jumps: 1400, 32, 488 × 274, radius 40, an outline of 5 px in `primary`. On it: **Pause**, **Close**, the title and the time left. Close stops it and saves the place.
 - **The page makes room.** Its area is 1196 wide (x 180 to 1376) instead of 1708. The column on the right holds the video, then the clock (circle of 232) and the weather at y 330, the Leaf at 586, 212 high, and the live or next game at 822, 226 high. The status pill goes. Home already has the place, so nothing moves there. **The video never covers anything.**
-- **What gives way:** rows and grids show fewer across (posters 4 instead of 6, letters 5, apps 3, games 3, people 5). Pages in two parts: the left one gets 380 wide and the right one 792. Information leaves out its Leaf panel, because the column shows the Leaf: a click there turns the alarm on.
+- **What gives way:** rows and grids show fewer across (posters 4 instead of 6, letters 5, apps 3, games 3, people 5). Pages in two parts: the left one gets 380 wide and the right one 792. Information leaves out its Leaf and texts panels, because the column shows the Leaf and the dock the counts: a click there turns the alarm on.
 - A click on the video, or **V**, makes it full screen again: 300 ms, `cubic-bezier(0.3, 0.7, 0.2, 1)`.
 - **It's the same player and the same `SurfaceView`**, moved and resized. Never make a second one, and never restart the video. A `SurfaceView` can't be clipped, so draw the round corners over it in `bg`.
 - Playing something else replaces it, and saves the old one's place.
@@ -450,11 +450,17 @@ Only a launcher: no games, news or suggestions. Games are in Sports, on Home and
 <img src="screens/tv-13-information.png" width="720">
 
 - **Tonight**, 1196 × 600: a headline of 52 with what the weather does, one line of 26, then a chart of 9 hours. Temperature line in `sun`, 8 px, with its number at each hour. Rain bars in `rain`, with the chance under the hour in `#A9C8F5`. No bar at 0%.
-- **Five days**, 284 high, today's in `box-high`.
-- **Leaf**, 1400, 140, 488 × 908 in `leaf`: a ring of 360 with the charge at 92, `85% by 12:10 AM`, the time to go, and two buttons of 92:
+- **Five days**, 284 high, starting with Today, which is in `box-high`.
+- **Texts and calls**, 1400, 140, 488 × 484 in `box`, from 9.4:
+  - One row for each person with unread texts (`Sam`, `2 texts`, the time) or missed calls (`Alex`, `Missed call`), newest first, 86 high, radius 30, in `texts` and `calls`. Three fit, then it scrolls. **Never the text of a message.**
+  - A row opens that conversation, by sending the notification's own intent to the TV as a small window (7.3). If it can't, it opens Messages or Phone.
+  - **Messages** and **Phone** under the rows open the apps, also with nothing new. Then the rows give way to "Nothing new".
+  - "Count only" in Settings: two rows, `3 unread texts` and `1 missed call`, with no names. No notification access: no panel.
+  - `NoticeCounts` holds only the newest name of each kind today. It has to hold the list: name, kind, count and time.
+- **Leaf**, 1400, 644, 488 × 404 in `leaf`: a ring of 214 with the charge, beside it `85% by 12:10 AM` and the time to go, and two buttons of 88:
   - **Turn alarm on / Turn alarm off** (9.6). On: a filled bell and "Alarm 12:10 AM" in place of the target time.
   - **Open Autel**, as a small window (7.3). Not installed: leave it out.
-- **Not charging:** no Leaf panel. The chart gets the whole width and 12 hours.
+- **Not charging:** no Leaf panel, and texts and calls get the whole 908. No texts panel: the Leaf gets it. Neither: the chart gets the whole width and 12 hours.
 - Target reached, still plugged in: full ring, "85% · done", no alarm button. **No miles**, and no "Check the car now", because this app only reads a charge that is running (9.1).
 - Weather advisory: a bar above the headline. A click opens its full text. No weather: "Weather unavailable".
 - The page starts on the alarm button, else on the current hour.
