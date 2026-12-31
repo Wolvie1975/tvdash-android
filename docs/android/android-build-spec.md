@@ -1,14 +1,14 @@
 # tvdash v2 for Android: build spec
 
-Written 2026-12-24, monitor part rewritten 2026-12-30, for a coding agent. Branch `development`, folder `android/`.
+Written 2026-12-24, monitor part rewritten 2026-12-31, for a coding agent. Branch `development`, folder `android/`.
 
 **What it is:** one Android app for one phone (Pixel 11, Android 17). Plugged into the TV, everything is on the TV, in a look called **Material**. The phone only runs it, and its own screen is black. Unplugged, the phone is a full touch app in a **Metro** style.
 
 "TV" and "monitor" mean the same thing in this spec: the screen the phone is plugged into.
 
-> **Changed 2026-12-30:**
+> **Changed 2026-12-30 and 31:**
 > - **The phone is just the engine.** While it's plugged in, everything is on the monitor. The small windows on the phone are gone (7).
-> - **The TV gets a new look, Material, with the dock on the left** (4, 5). It replaces Windows, with its top bar, previews, All sections and zoom.
+> - **The TV gets a new look, Material: a dock on the left, and Home as a timeline of the evening** (4, 5). It's **light by day and dark after sunset** (4.1). It replaces Windows, with its top bar, previews, All sections and zoom.
 > - **tvdash is one normal Android window on the monitor** instead of a projected layer (2). This rests on tests that haven't been run: milestone 15 starts with them.
 > - A video keeps playing in the corner while you browse (4.4), and a glance panel shows what the phone's screen used to (4.5).
 >
@@ -27,7 +27,7 @@ Written 2026-12-24, monitor part rewritten 2026-12-30, for a coding agent. Branc
 
 | File | What it holds |
 |---|---|
-| [`screens/`](screens/) | TV: `tv-01` to `tv-15`, 1920 × 1080. Phone: drawn at 390 × 844 dp, saved at 2× |
+| [`screens/`](screens/) | TV: `tv-01` to `tv-15`, 1920 × 1080, each dark and as `-light`. Phone: drawn at 390 × 844 dp, saved at 2× |
 | [`screensavers.html`](screensavers.html) | Both screensavers, moving. The TV's is in the old colors |
 | [`measurements.csv`](measurements.csv) | Position, size, font, color and corner radius of everything on the **phone** screens. **Use it for exact numbers there.** For the TV, the numbers are in sections 4 and 5 |
 | [`../android-test-app-spec.md`](../android-test-app-spec.md) | The test app that comes first |
@@ -226,7 +226,7 @@ Streaming apps use their own players. tvdash only opens them.
 
 ## 4. Material: shared drawing for the TV
 
-Big rounded shapes, one dock on the left, and colors taken from the artwork. Drawn in Compose, for a mouse first and a keyboard second.
+Big rounded shapes, one dock on the left, light by day and dark by night. Drawn in Compose, for a mouse first and a keyboard second.
 
 **Design at 1920 × 1080. Send 4K to the TV when it's available, else 1080p.** There is one layout, not a separate one for 4K.
 
@@ -240,14 +240,37 @@ Big rounded shapes, one dock on the left, and colors taken from the artwork. Dra
 - Test both 4K and 1080p. The layout must be the same in both.
 
 
-### 4.1 Colors from the artwork
+### 4.1 Light, dark and the artwork
 
-The screen takes its colors from the title in the page's big picture. Only the **hue** comes from the artwork. The lightness is fixed, so text is always readable whatever the picture.
+| Light | Dark |
+|---|---|
+| <img src="screens/tv-01-home-light.png" width="400"> | <img src="screens/tv-01-home.png" width="400"> |
+
+**The time decides: light from sunrise to sunset, dark after that.** Only colors change. Layout, type and sizes are the same.
+
+- Work out sunrise and sunset on the phone from the weather's location, so it needs no network. No location: 7 AM to 7 PM.
+- Check once a minute, on opening, and when the time zone changes. The change is an 800 ms fade. **It never happens while a video fills the screen**: it waits until the next page.
+- **Settings › Display › Light and dark:** By time (default), Always light, Always dark.
+- The dock is dark in both. Videos, artwork and the screensaver don't change.
+
+**Light**, the same for every title:
+
+| Role | Value | Use |
+|---|---|---|
+| `bg` | `#F3F1EC` | Behind everything, and panels over a video |
+| `box` | `#FFFFFF` | Cards, rows, the timeline |
+| `box-high` | `#E4E0D7` | Second buttons, the open row |
+| `primary` / `on-primary` | `#16181D` / `#FFFFFF` | Main button, chosen tab |
+| `text` / `sub` | `#16181D` / `#4D5058` | |
+| Dock | The dark colors below | |
+| Buttons on a picture | Main: white with `#16181D`. Second: `#16181D` at 74%, white text | Text on a picture is always white |
+
+**Dark** takes its colors from the title in the page's big picture. Only the **hue** comes from the artwork. The lightness is fixed, so text is always readable whatever the picture.
 
 | Role | Tone (0 black, 100 white) | Dune | Kitchen blue | Forest green | Use |
 |---|---|---|---|---|---|
 | `bg` | 6 | `#1D1011` | `#0C171F` | `#0D1A1C` | Behind everything, and panels over a video |
-| `box` | 14 | `#321F1F` | `#182A35` | `#1D3134` | Dock, cards, rows |
+| `box` | 14 | `#321F1F` | `#182A35` | `#1D3134` | Dock (also in light), cards, rows |
 | `box-high` | 22 | `#4A2F2D` | `#24404F` | `#2B464A` | Second buttons, the open row |
 | `primary` | 80 | `#FFB59D` | `#9FD4F5` | `#A5E6DC` | Main button, open section, chosen tab |
 | `on-primary` | 20 | `#5B1A08` | `#04344B` | `#063732` | Text and icons on `primary` |
@@ -258,18 +281,23 @@ The screen takes its colors from the title in the page's big picture. Only the *
 - **When it changes:** 250 ms after focus rests on another title, a 400 ms fade. Pages without artwork (Information, Sports, Settings) keep the colors they were opened with.
 - Off in Settings › Display: always Kitchen blue.
 
-**These never change:**
+**The same for every title:**
 
-| Role | Value | Use |
-|---|---|---|
-| `leaf` | `#16382B`, fill `#285C45`, bright `#8FE0B4` with `#063823` on it, text `#E2FFEE` | Everything about the Leaf |
-| `live` | `#FFB3B0` | The word Live, and Quit |
-| `sun` / `rain` | `#FFD58A` / `#3F6FB5` | Weather |
-| `focus` | `#FFFFFF` | Focus ring |
+| Role | Dark | Light | Use |
+|---|---|---|---|
+| `leaf` | `#16382B`, fill `#285C45`, bright `#8FE0B4` with `#063823` on it, text `#E2FFEE` | `#C4EAD2`, fill `#9FD9B8`, bright `#1F7A4D` with white on it, text `#16181D` | Everything about the Leaf |
+| `live` | `#FFB3B0` | `#C22418` | The word Live, and Quit |
+| `sun` / `rain` | `#FFD58A` / `#3F6FB5` | `#C77700` / `#3F6FB5` | Weather |
+| `focus` | `#FFFFFF` | `#E8382B` | Focus ring |
+| `texts` | `#24405C`, text `#DCEBFF` | The same in the dock, `#D6E4FF` in glance | Unread texts |
+| `calls` | `#6B2430`, text `#FFDADB` | The same in the dock, `#FFD9DC` in glance | Missed calls |
+| Playing now | `#28604A` | `#1F5A50`, white text | Timeline and glance (5.1) |
+| The title that's ready | `primary` | `#E8382B`, white text | Timeline |
+| A live game / a later one | `#E9B949` / `#5C4A22` | `#FFD23E` / `#FFF3C4` | Timeline and glance |
 
 **Type and shape**
 
-- **Outfit**, bundled with its license file, weights 400 to 700. Numbers use tabular figures. Page title 60 / 700, big titles 68 to 112 / 700, headings 26 to 28 / 600, names 23 to 28 / 600, small text 20 to 22. **Nothing under 18.**
+- **Outfit**, bundled with its license file, weights 400 to 700. Numbers use tabular figures. Page title 60 / 700, Home's clock 172 / 600, big titles 68 to 104 / 700, headings 26 to 28 / 600, names 23 to 28 / 600, small text 20 to 22. **Nothing under 18.**
 - Radius: big pictures and panels 48, cards 32 to 40, second buttons 20 to 26. **The main button and the selected thing are full pills**, so shape says it as well as color. In a row of posters the selected one is a pill too.
 - No blur, no shadows, no lines between things.
 - A title that doesn't fit gets smaller first, then ends in "…". Movie names may take two lines.
@@ -285,15 +313,16 @@ The screen takes its colors from the title in the page's big picture. Only the *
 | Page area | 180, 140, 1708 × 908 |
 | Gaps | 16 to 24 |
 
-Home has no page title and no status pill. Its right column has them.
+Home has no page title and no status pill, because its header has the clock.
 
-Leaf not charging: it leaves the status pill. The charge is known only while it charges (9.1). Unread texts and missed calls: a count in `primary`, left of the weather, only when there are some (9.4).
+Leaf not charging: it leaves the status pill. The charge is known only while it charges (9.1).
 
 ### 4.3 Dock
 
-Home · Apps · Information · Library · Collections · Sports · Settings, spread evenly over the height. Icon 30, name 18 under it. The open one has its icon on an 84 × 48 pill in `primary`.
+Home · Apps · Information · Library · Collections · Sports · Settings, spread evenly over what the counts below leave. Icon 30, name 18 under it. The open one has its icon on an 84 × 48 pill in `primary`.
 
 - It's on every page, and gone while a video fills the screen.
+- **Unread texts and missed calls** are at the bottom, on every page (9.4): two tiles of 108 × 80, radius 26, in `texts` and `calls`, with an icon, the number at 30 / 700, and `texts` or `missed` at 18. A click opens Messages or Phone. A tile is there only when its count isn't zero, and the sections spread out when both are gone.
 - It has no previews and never collapses. Sports switched off in Settings: gone, and the others spread out.
 - While games are live, Sports has a dot in `live` on its icon.
 - From section to section: the page fades in 200 ms. The dock's pill slides to its new place in 300 ms.
@@ -304,8 +333,8 @@ Home · Apps · Information · Library · Collections · Sports · Settings, spr
 
 **Leaving a video doesn't stop it.** Esc from the player, or picking a section, shrinks it to the corner and it keeps playing, with sound.
 
-- **Place:** 1400, 778, 488 × 274, radius 40, an outline of 5 px in `primary`, "Playing" above it. On it: **Pause**, **Close**, the title and the time left. Close stops it and saves the place.
-- **The page makes room.** Its area is 1196 wide (x 180 to 1376) instead of 1708. The column on the right holds the clock, weather, Leaf, the live or next game, and the video, exactly as on Home, and the status pill goes. **The video never covers anything.**
+- **Place:** top right on every page, Home too, so it never jumps: 1400, 32, 488 × 274, radius 40, an outline of 5 px in `primary`. On it: **Pause**, **Close**, the title and the time left. Close stops it and saves the place.
+- **The page makes room.** Its area is 1196 wide (x 180 to 1376) instead of 1708. The column on the right holds the video, then the clock (circle of 232) and the weather at y 330, the Leaf at 586, 212 high, and the live or next game at 822, 226 high. The status pill goes. Home already has the place, so nothing moves there. **The video never covers anything.**
 - **What gives way:** rows and grids show fewer across (posters 4 instead of 6, letters 5, apps 3, games 3, people 5). Pages in two parts: the left one gets 380 wide and the right one 792. Information leaves out its Leaf panel, because the column shows the Leaf: a click there turns the alarm on.
 - A click on the video, or **V**, makes it full screen again: 300 ms, `cubic-bezier(0.3, 0.7, 0.2, 1)`.
 - **It's the same player and the same `SurfaceView`**, moved and resized. Never make a second one, and never restart the video. A `SurfaceView` can't be clipped, so draw the round corners over it in `bg`.
@@ -320,23 +349,27 @@ Home · Apps · Information · Library · Collections · Sports · Settings, spr
 
 One panel for everything the phone's screen used to show. It opens over a video or a page, on the right, 24 from the edges, 440 wide, `bg`, radius 48.
 
-| From the top | A click |
+At the top the clock, 104 / 600, and the weather. Under it **what's happening, in order**, with the time on the left and a block of 328 wide, 88 high, radius 28:
+
+| Block | A click |
 |---|---|
-| Clock, temperature, what's coming | Opens Information |
-| Playing: `26 min left`, end time, bar | Opens the video full screen |
-| Leaf: charge and `85% by 12:10 AM` | Opens Information |
-| Texts and missed calls: the newest name and the count, **Open** | Opens Messages or Phone (9.4) |
-| The live game, else the next one, and the one after | Opens Sports |
+| Texts: the newest name and the count | Opens Messages (9.4) |
+| Missed calls: the newest name and the count | Opens Phone (9.4) |
+| A live game, with its clock in place of the time | Opens Sports |
+| When this video ends, with the minutes left | Closes glance |
+| The title that's ready next, 132 high with its art | Plays it |
+| The next game, the next change in the weather, when the Leaf is done | Opens that page |
+
+Eight blocks fit. More than that: leave out the latest ones, never texts or calls.
 
 - **Opens** when the mouse rests at the right edge for 200 ms, or with **G**. It slides in from the right in 250 ms.
 - **Closes** when the mouse leaves it for 600 ms, with G, or with Esc. It never pauses the video, and takes focus only when opened with G.
 - Leave out what there isn't. The rest keeps its height and moves up.
 - Not over a streaming app.
-- With the corner video showing, that column already says all this, so glance opens only from the edge or G.
 
 ### 4.6 Focus
 
-- A 4 px white ring, 4 px away from the item, in the item's own shape.
+- A 4 px ring in `focus`, 4 px away from the item, in the item's own shape.
 - Give every item a name (`game:<id>`, `ep:<key>`), never a number, so a refresh keeps focus on the same thing.
 
 | Going into | Lands on |
@@ -366,26 +399,38 @@ One panel for everything the phone's screen used to show. It opens over a video 
 
 ## 5. Material: the screens
 
-Places are on the whole 1920 × 1080 screen. The pictures show each page without a video in the corner, except Home and 4.4.
+Places are on the whole 1920 × 1080 screen. The pictures are the dark ones. Each has a light one, with `-light` in its name. They show each page without a video in the corner, except Home and 4.4.
 
-### 5.1 Home
+### 5.1 Home: the evening as a timeline
 
 <img src="screens/tv-01-home.png" width="720">
 
+**Header**
+
 | Part | Place | Shows |
 |---|---|---|
-| Big picture | 180, 32, 1196 × 664 | The title to continue: name 112, time left and end time 26, **Resume** · Movie page (Episodes for a show) · From start, 84 high |
-| Next up | y 728, four of 234 × 150 | The rest of Continue watching, then Just added |
-| Apps | 1188, 778, 2 × 3 of 87 × 68 | Last used, with their real logos |
-| Clock | 1400, 32, circle of 232 | Time 72, day and date |
-| Weather | 1656, 32, 232 × 232 | Temperature and what's coming |
-| Leaf | 1400, 288, 488 × 190, a pill filled to the charge | Charge 64, `85% by 12:10 AM` |
-| Game | 1400, 502, 488 × 194 | A live game, changing every 30 seconds with more than one. None: the next one |
-| Corner | 1400, 778, 488 × 274 | The video (4.4). None: the newest title, "Just added" |
+| Clock | 196, 62 | Time 172 / 600. Under it, y 262, day and weather, 26 |
+| Ready | 640, 58, 740 wide | "Ready after Grimm", or "Continue watching" when nothing plays. Title 88 / 600, **Resume now**, **Change what's next**, 76 high |
+| Corner | 1400, 32, 488 × 274 | The video (4.4). None: the ready title's art, a click plays it |
 
-- The page starts on Resume. Focus on something in Next up shows it in the big picture after 250 ms, and the colors follow.
-- Leaf not charging: the weather gets the whole width and shows tonight and tomorrow. Sports off or no games: tomorrow's weather.
-- Nothing to continue: the newest title with **Play**. Empty library: a button to the Library.
+**Timeline**, 180, 336, 1708 × 712, `box`, radius 48:
+
+- **Now** is a line at x 325 with a label. The hours go on from there, 415 px each, with a thin line every half hour. The wheel or → goes later, up to 24 hours, and ← goes back to now. It moves along by itself, once a minute.
+- Four rows of 158, each with its name at x 216. Blocks are 144 high, radius 32, 6 apart, title 28 / 600 and one line of 20:
+
+| Row | Blocks |
+|---|---|
+| Playing | The video that plays, to its end. Then the ready title as a pill with its art, then the rest of Continue watching, as if watched one after the other, 4 at most |
+| Sports | Today's games on Jason's services. A live one starts at now, a later one at its start, each to its likely end (2 h 30 m) |
+| House | The Leaf from now to its target time. Rain as a strip of 52 on it, or on its own |
+| Apps | Not on the timeline: the 5 last used, 122 high, and **All apps** |
+
+- **Nothing starts by itself.** The row shows what fits in the evening. Only "Play the next episode by itself" (3) plays on.
+- A click: a title opens its page, a game does what a Watch button does (9.3) or opens its page in Sports, the Leaf and rain open Information.
+- **Change what's next** opens a list of Continue watching, Recently added and the rest of the season. The choice stays until it's watched.
+- A block too narrow for its text shows a smaller title, then only its art. Under 40 px: only color. The accessible name is always complete.
+- The page starts on **Resume now**. ↑↓ go between rows, to the block nearest in time.
+- A row with nothing in it goes, and the others get taller. No Leaf and no rain: House goes. Empty library: a button to the Library in the header.
 
 ### 5.2 Apps
 
@@ -499,7 +544,7 @@ Eight pages on the left, 520 wide, each with one line on its state. The open one
 
 | Page | Rows (default) |
 |---|---|
-| Display | Screensaver (after 10 min) · Preview screensaver · Dim the screensaver at night, 10 PM to 6 AM (on) · **Colors from the artwork** (on) · Opening animation (on) · Preview opening · Time format (12-hour) · Text size (Normal) · Picture size (Fit to TV) · Resolution, opens Android's display settings |
+| Display | **Light and dark** (By time) · Screensaver (after 10 min) · Preview screensaver · Dim the screensaver at night, 10 PM to 6 AM (on) · **Colors from the artwork**, for dark (on) · Opening animation (on) · Preview opening · Time format (12-hour) · Text size (Normal) · Picture size (Fit to TV) · Resolution, opens Android's display settings |
 | Accounts | Plex · Nissan Leaf · Leaf alarm rings early (Off, 5, 10, 15 min; Off) · MyNewsFeed scores · Weather: Units (°F), Location. A click on an account: details, sign in or out |
 | Apps | A switch per app (on), last used first. Not installed: Install |
 | Sports | Show Sports (on) · a switch per service: YouTube TV, ESPN, Prime Video, Netflix, Apple TV (on), Peacock, Paramount+ (off) |
@@ -547,10 +592,10 @@ The built one, a ring and seven windows flying in, belonged to the Windows look.
 
 | Start | Length | What |
 |---|---|---|
-| 0 | 500 | The clock's circle grows in the middle, 0 to 232, with the time in it |
-| 300 | 600 | It moves to its place at 1400, 32. The big picture grows out of the same middle into its place |
-| 500 | 400 | The dock slides in from the left |
-| 600 + 60 per card | 300 | The right column and the bottom row fade in, 24 px from below |
+| 0 | 500 | The time fades in and grows in the middle |
+| 300 | 600 | It moves to its place in Home's header |
+| 500 | 400 | The dock slides in from the left, and the timeline comes up from below |
+| 700 + 50 per block | 300 | The blocks fade in, from now to later |
 
 - `cubic-bezier(0.15, 0.7, 0.25, 1)` for all. Only position, size and opacity change.
 - **Waits** with only the clock, until Home is ready, 6 seconds at most.
@@ -783,7 +828,7 @@ A real Android screen saver (`DreamService`), so the phone can show it while it 
 | Widget, wide | "41° cloudy" | [23](screens/phone-23-widget-wide-not-charging.png) |
 | Widget, tall | Temperature, icon, sky now and what's coming | [24](screens/phone-24-widget-tall-not-charging.png) |
 | Phone Information page | "leaf · not charging", no number | |
-| TV | Left out of the status pill, glance and the right column (5.1). Information has no Leaf panel | |
+| TV | Left out of the status pill, glance, the timeline and the column beside a video (4.4). Information has no Leaf panel | |
 - Episodes: `S3 E10` when short, `Season 3 · Episode 10` when there's room.
 
 ### 9.2 Apps
@@ -833,7 +878,7 @@ tvdash tells you about them and opens the real apps. It never shows a message's 
 - It **never takes focus** and never pauses the video. Click it, or press **M**, to open Messages while it shows.
 - Several within 5 seconds share one card: "Sam and 2 more".
 - **Incoming call:** the same card with "Alex is calling", for as long as it rings. M opens the Phone app.
-- "Count only" shows "New text · 3 unread", with no name. "Off" shows no card. The counts in the status pill and glance stay.
+- "Count only" shows "New text · 3 unread", with no name. "Off" shows no card. The counts in the dock and glance stay.
 - **Over Netflix, YouTube TV and other apps**, this needs Android's "Display over other apps". The test app's label worked over Netflix, YouTube TV, YouTube and Apple TV (2026-12-29). Without the permission, nothing shows until you're back in tvdash.
 
 **The buttons and tiles** open the real app, on the TV as a small window (7.3) when connected and on the phone when not. If the app won't open on the TV, say so on the TV.
@@ -911,6 +956,7 @@ These have no picture. Build a plain version in the page's own style, and show i
 | **TV opening** | 6.1 |
 | **TV screensaver in the new look** | 5.11 |
 | TV pages with a video in the corner, other than Home and Library | The rule in 4.4 |
+| **Change what's next** (5.1) | A list like the Library's shelf |
 | Seven of the eight Settings pages | Same frame and rows as Display |
 | Collection letters on the phone | Same as 8.3 |
 
@@ -921,7 +967,7 @@ These have no picture. Build a plain version in the page's own style, and show i
 - Smooth: no dropped frames you can see in lists, or when the video moves to the corner and back, on the TV at the output it uses (section 4).
 - Load images at the size shown, on a background thread. Never hold every poster in memory.
 - Compose previews for each screen with sample data, so a design can be checked without a TV.
-- Unit tests for the plain logic: up next, watch button choice, letters and sorting, time text, the colors from a picture and their contrast, which games are large, `TvState` changes. For Rust, tests in `crates/mobile`.
+- Unit tests for the plain logic: up next, watch button choice, letters and sorting, time text, sunrise and sunset, where the timeline's blocks go, the colors from a picture and their contrast, which games are large, `TvState` changes. For Rust, tests in `crates/mobile`.
 - Every button has an accessible name. "Remove animations" is respected.
 
 ---
@@ -973,7 +1019,7 @@ Stop after each one. Jason tests a **release** build.
 
 Stop after each, so Jason can see it on the TV. The old look stays until step 6, behind a switch in Settings › About, so there's always a working TV.
 
-1. Colors from the artwork, type, shapes, focus ring, dock, frame (4.1 to 4.3, 4.6), and **Home**.
+1. Light and dark, colors from the artwork, type, shapes, focus ring, dock with the counts, frame (4.1 to 4.3, 4.6), and **Home**.
 2. Player, the corner video and glance (4.4, 4.5, 5.9). Today, going to another section calls `PlaybackService.stopPlayback()`: that has to go.
 3. Library, Browse all, Movie, Show, Collections.
 4. Apps, Information, Sports, Settings.
@@ -1009,18 +1055,18 @@ connection. The release is signed with the local debug key for phone testing.
 
 | Picture | Difference |
 |---|---|
-| All | Titles, scores and the Leaf's numbers are samples. **The TV's artwork is drawn by hand as a stand-in** for Plex's posters and art |
+| All | Titles, scores and the Leaf's numbers are samples. **The light ones are the same evening moved to 2:42 PM.** **The TV's artwork is drawn by hand as a stand-in** for Plex's posters and art |
 | TV Home and Apps | App names stand in for the real logos |
 | TV Show | Every episode has the same picture. The app uses each one's own |
-| TV player | Shown with glance open. Closed, the bar is 1808 wide and has all eight buttons |
-| TV Settings › Display | Only the first seven rows are in view |
+| TV player | Drawn with a video, so the light one differs only in its panels. Shown with glance open. Closed, the bar is 1808 wide and has all eight buttons |
+| TV Settings › Display | Only the first seven rows are in view, and Preview screensaver, Preview opening are left out |
 | Phone Apps | ESPN is missing. It belongs there |
 | Phone pages | Drawn at 3:02 PM; the TV at 8:42 PM |
 
 ## 14. Confirmed, and assumed
 
-**Chosen by Jason:** everything on the monitor with the phone as just the engine, one screen made for Android, and **the Material look with the dock on the left (all 2026-12-30)**. From before: the watch buttons in Sports, the Leaf's own panel in Information, the games above the apps, how both screensavers move, the phone screens and their opening, what happens on plugging in and unplugging, quitting when the TV is turned off, the list of sports services, the options and defaults in Settings, having no search, texts and calls as in 9.4, the power icon on every phone page, the widget in its wide and tall sizes, weather in the Leaf's place when it isn't charging, and a Leaf alarm when it reaches its target.
+**Chosen by Jason:** everything on the monitor with the phone as just the engine, one screen made for Android, and **the Material dock on the left with the evening's timeline beside it, the counts of texts and missed calls in view, and light and dark by the time of day (2026-12-30 and 31)**. From before: the watch buttons in Sports, the Leaf's own panel in Information, the games above the apps, how both screensavers move, the phone screens and their opening, what happens on plugging in and unplugging, quitting when the TV is turned off, the list of sports services, the options and defaults in Settings, having no search, texts and calls as in 9.4, the power icon on every phone page, the widget in its wide and tall sizes, weather in the Leaf's place when it isn't charging, and a Leaf alarm when it reaches its target.
 
 **Not confirmed by Jason, and they matter:** one click after plugging in when Android won't let tvdash open by itself (2.1), and a video that keeps playing in the corner (4.4).
 
-**Assumed, and easy to change:** the details of every Material page beyond Home and the player, glance and its G key, V for the corner video, the black phone screen and its tap, Z for Snooze, the Texts and calls page, no previews and no All sections, the 30 seconds before quitting when the TV is off, exit without asking, how often the widget refreshes, the Leaf alarm being off until turned on for a charge, its snooze and early choices, the refresh and hide times, the grey games tile, jumping to a letter by typing, and for texts and calls: the M key, the times, incoming calls, and the setting with its three choices.
+**Assumed, and easy to change:** sunrise and sunset as the times, the same font in light and dark, the counts' place in the dock, how the timeline fills and scrolls, the details of every page beyond Home and the player, glance and its G key, V for the corner video, the black phone screen and its tap, Z for Snooze, the Texts and calls page, no previews and no All sections, the 30 seconds before quitting when the TV is off, exit without asking, how often the widget refreshes, the Leaf alarm being off until turned on for a charge, its snooze and early choices, the refresh and hide times, the grey games tile, jumping to a letter by typing, and for texts and calls: the M key, the times, incoming calls, and the setting with its three choices.

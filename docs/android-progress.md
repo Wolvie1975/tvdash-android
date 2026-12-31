@@ -7,7 +7,7 @@ and [external-display test plan](android-test-app-spec.md).
 
 **Plan changed on 2026-12-30, and Jason chose a new look for the monitor.** While the phone is plugged in,
 everything is on the monitor and the phone's own screen is black. On the monitor, tvdash becomes one normal
-Android window in the **Material** look with the dock on the left. The [build spec](android/android-build-spec.md)
+Android window: a dock on the left, Home as a timeline of the evening, light by day and dark after sunset. The [build spec](android/android-build-spec.md)
 has it: sections 2, 4, 5 and 7, and milestones 15 and 16. **Neither is started.** Milestone 15 begins with six
 tests on the Pixel and the Vizio, because the window approach isn't proven. Everything below describes the app as
 built, with the old Windows look.
