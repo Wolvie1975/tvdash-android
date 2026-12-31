@@ -27,7 +27,7 @@ Written 2026-12-24, monitor part rewritten 2026-12-31, for a coding agent. Branc
 
 | File | What it holds |
 |---|---|
-| [`screens/`](screens/) | TV: `tv-01` to `tv-24`, 1920 × 1080, each dark and as `-light`. Phone: drawn at 390 × 844 dp, saved at 2× |
+| [`screens/`](screens/) | TV: `tv-01` to `tv-25`, 1920 × 1080, each dark and as `-light`. Phone: drawn at 390 × 844 dp, saved at 2× |
 | [`screensavers.html`](screensavers.html) | Both screensavers, moving. The TV's is in the old colors |
 | [`measurements.csv`](measurements.csv) | Position, size, font, color and corner radius of everything on the **phone** screens. **Use it for exact numbers there.** For the TV, the numbers are in sections 4 and 5 |
 | [`../android-test-app-spec.md`](../android-test-app-spec.md) | The test app that comes first |
@@ -614,13 +614,13 @@ Ten pages on the left, 520 wide and 80 high every 92, each with one line on its 
 
 ### 5.11 Screensaver: windows trade places
 
-<img src="screens/tv-old-screensaver.png" width="720">
+<img src="screens/tv-25-screensaver.png" width="720">
 
-**The picture and [`screensavers.html`](screensavers.html) show the old colors.** Jason chose how it moves. Keep that, and draw the five windows as Material shapes: no title bars, `box` with radius 48, the Leaf in `leaf`, on black.
+Five shapes on black, radius 48, no title bars. The same by day and by night. Jason chose the movement earlier ([`screensavers.html`](screensavers.html) shows it in the old colors). **The new colors are proposed, not approved yet.** Backgrounds: large `box` of the dark look, Leaf `#1F5038`, weather `#24506B`, game `#5C4A22`, up next its own art under a dark wash.
 
 | Window | Size | Side A | Side B | Shows |
 |---|---|---|---|---|
-| Large | 860 × 650 | 90, 200 | 970, 240 | Date, clock 330, one line of weather |
+| Large | 860 × 650 | 90, 200 | 970, 240 | Date, clock 330, unread texts and missed calls as counts. None: the line is empty |
 | Small 1 | 400 × 320 | 1010, 190 | 90, 190 | Leaf: charge 110, target time, bar. Not charging: tonight's low |
 | Small 2 | 400 × 320 | 1430, 190 | 510, 190 | Weather: temperature 130, sky |
 | Small 3 | 400 × 320 | 1010, 540 | 90, 540 | A live game, changing every 30 seconds with more than one. None: the next game. None today: tomorrow's weather |
@@ -667,7 +667,7 @@ A moving version of the phone's is on Jason's preview page, "tvdash v2 openings"
 
 <img src="screens/tv-24-opening.png" width="480">
 
-On `bg`, in the look of the hour. **Proposed, Jason hasn't approved it yet.** The clock is the only thing on screen, then it takes its place and the evening rolls out from Now:
+On `bg`, in the look of the hour. Jason approved it on 2026-12-31. The clock is the only thing on screen, then it takes its place and the evening rolls out from Now:
 
 | Start | Length | What |
 |---|---|---|
