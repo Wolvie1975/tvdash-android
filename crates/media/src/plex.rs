@@ -942,6 +942,67 @@ impl PlexClient {
         }
         Ok(out)
     }
+
+    /// Counts movies added since `since_epoch` plus distinct shows with at least one episode
+    /// added since `since_epoch`, across all movie and show libraries.
+    pub async fn recently_added_count(&self, since_epoch: i64) -> Result<u32> {
+        let sections = self.sections().await?;
+        let since = since_epoch.to_string();
+        let mut total = 0u32;
+        for section in sections {
+            match section.kind.as_str() {
+                "movie" => {
+                    let q = [
+                        ("type", "1".to_owned()),
+                        ("addedAt>=", since.clone()),
+                        ("X-Plex-Container-Start", "0".to_owned()),
+                        ("X-Plex-Container-Size", "0".to_owned()),
+                    ];
+                    let (_, count) = self
+                        .metadata_page(
+                            &format!("/library/sections/{}/all", section.key),
+                            &q,
+                            "recently added movie count",
+                        )
+                        .await?;
+                    total = total.saturating_add(count.unwrap_or(0));
+                }
+                "show" => {
+                    let mut show_keys = std::collections::HashSet::new();
+                    let mut start = 0u32;
+                    let page_size = 200u32;
+                    loop {
+                        let q = [
+                            ("type", "4".to_owned()),
+                            ("addedAt>=", since.clone()),
+                            ("X-Plex-Container-Start", start.to_string()),
+                            ("X-Plex-Container-Size", page_size.to_string()),
+                        ];
+                        let (meta, total_opt) = self
+                            .metadata_page(
+                                &format!("/library/sections/{}/all", section.key),
+                                &q,
+                                "recently added episode count",
+                            )
+                            .await?;
+                        let fetched = meta.len() as u32;
+                        for m in meta {
+                            if let Some(k) = m.grandparent_rating_key {
+                                show_keys.insert(k);
+                            }
+                        }
+                        start = start.saturating_add(fetched);
+                        if fetched == 0 || fetched < page_size || total_opt.is_some_and(|t| start >= t) {
+                            break;
+                        }
+                    }
+                    total = total.saturating_add(show_keys.len() as u32);
+                }
+                _ => {}
+            }
+        }
+        Ok(total)
+    }
 }
 
 pub struct PlexAdmin {
@@ -2655,5 +2716,70 @@ mod tests {
         assert_eq!(d.audio.as_deref(), Some("5.1"));
         assert_eq!(d.primary_extra_key.as_deref(), Some("901"));
         assert_eq!(d.collections, vec!["Test Trilogy"]);
+    }
+
+    #[tokio::test]
+    async fn recently_added_count_dedupes_seasons_and_skips_music() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            loop {
+                let (mut sock, _) = match listener.accept().await {
+                    Ok(pair) => pair,
+                    Err(_) => break,
+                };
+                let mut buf = [0u8; 4096];
+                let n = sock.read(&mut buf).await.unwrap();
+                let req = String::from_utf8_lossy(&buf[..n]);
+                let first_line = req.lines().next().unwrap_or_default();
+                let body = if first_line.contains("/library/sections/1/all") && first_line.contains("addedAt") {
+                    assert!(first_line.contains("type=1"));
+                    assert!(first_line.contains("X-Plex-Container-Size=0"));
+                    json!({ "MediaContainer": { "totalSize": 3, "Metadata": [] } })
+                } else if first_line.contains("/library/sections/2/all") && first_line.contains("addedAt") {
+                    assert!(first_line.contains("type=4"));
+                    json!({
+                        "MediaContainer": {
+                            "totalSize": 5,
+                            "Metadata": [
+                                { "ratingKey": "e1", "type": "episode", "title": "Ep 1", "grandparentRatingKey": "s1" },
+                                { "ratingKey": "e2", "type": "episode", "title": "Ep 2", "grandparentRatingKey": "s1" },
+                                { "ratingKey": "e3", "type": "episode", "title": "Ep 3", "grandparentRatingKey": "s1" },
+                                { "ratingKey": "e4", "type": "episode", "title": "Ep 4", "grandparentRatingKey": "s2" },
+                                { "ratingKey": "e5", "type": "episode", "title": "Ep 5", "grandparentRatingKey": "s2" }
+                            ]
+                        }
+                    })
+                } else if first_line.contains("/library/sections/") {
+                    // PlexAdmin::sections() requests per-section item counts.
+                    json!({ "MediaContainer": { "totalSize": 100 } })
+                } else {
+                    json!({
+                        "MediaContainer": {
+                            "Directory": [
+                                { "key": "1", "title": "Movies", "type": "movie" },
+                                { "key": "2", "title": "TV Shows", "type": "show" },
+                                { "key": "3", "title": "Music", "type": "artist" },
+                                { "key": "4", "title": "Photos", "type": "photo" }
+                            ]
+                        }
+                    })
+                };
+                let bytes = serde_json::to_vec(&body).unwrap();
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    bytes.len()
+                );
+                let _ = sock.write_all(resp.as_bytes()).await;
+                let _ = sock.write_all(&bytes).await;
+            }
+        });
+
+        let client = PlexClient::new(&format!("http://{addr}"), "tok".into(), "cid".into()).unwrap();
+        // 3 movies + 2 distinct shows (even though 5 episodes were returned across 2 seasons) = 5.
+        assert_eq!(client.recently_added_count(1_700_000_000).await.unwrap(), 5);
+        server.abort();
     }
 }

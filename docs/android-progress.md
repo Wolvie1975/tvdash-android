@@ -1,15 +1,30 @@
 # Android development progress
 
-Updated 2026-12-29. The project moved out of the `tvdash` repo on 2026-12-27. Earlier commits named below are in that repo. See the [build spec](android/android-build-spec.md)
+Updated 2026-12-31. The project moved out of the `tvdash` repo on 2026-12-27. Earlier commits named below are in that repo. See the [build spec](android/android-build-spec.md)
 and [external-display test plan](android-test-app-spec.md).
 
 ## Resume here
 
-**Next: the UI update for the monitor, branch `Feature/ui-update`.** Build it from
-[`ui-update/ui-update-build-spec.md`](ui-update/ui-update-build-spec.md), one step of its section 3 at a time.
-Jason approved its pages on 2026-12-31. **Nothing of it is built yet.** Step A1, the six tests on the Pixel and the
-Vizio, comes first. Part C, counts and weather icons on the phone and its widget, needs no monitor and can go before it.
-Everything below describes the app as built, with the old Windows look.
+**Active: UI update (`Feature/ui-update`).** Building from
+[`ui-update/ui-update-build-spec.md`](ui-update/ui-update-build-spec.md), one step of section 3 at a time.
+Starting with **Part C (phone-only updates)**.
+
+- **Step C1 (built, ready to test):**
+  - Rust bridge (`crates/media/src/plex.rs`, `crates/mobile/src/lib.rs`): added
+    `PlexClient::recently_added_count(since_epoch)` (movie `type=1` `totalSize` with
+    `X-Plex-Container-Size=0` + show `type=4` paginated distinct `grandparentRatingKey`s,
+    skipping music/photos) with unit test `recently_added_count_dedupes_seasons_and_skips_music`;
+    exported `PlexSession::recently_added_count`; added `glyph` to `WeatherInfo`,
+    `HourForecast`, and `DayForecast` using `weather::weather_glyph` (days always day-mode).
+  - Phone Start counts (`data/TileCounts.kt`, `data/SportsStore.kt`,
+    `phone/metro/MetroStyle.kt`, `phone/PhoneModel.kt`, `phone/metro/StartScreen.kt`,
+    `phone/metro/ScoreboardScreen.kt`, `phone/PhoneActivity.kt`):
+    added optional `count` (44 sp light, top right) and merged TalkBack `contentDescription`
+    to `MetroTile`; added `SportsStore.today` flow and shared `SportsStore.isLive`;
+    persisted cached `libraryNewCount` and refreshed at most every 15 min on Start;
+    refreshed today's scores on Start with `repeatOnLifecycle(STARTED)` (60 s live / 10 min idle)
+    with 5-min live / midnight today expiry after failures.
+  - **Next:** after C1 passes build & Pixel check, commit and move to **C2 (weather icons)**.
 
 **Milestone 14 (final milestone) is built and verified on the Pixel + TV.**
 Added:

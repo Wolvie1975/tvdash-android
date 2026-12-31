@@ -209,7 +209,7 @@ class PhoneActivity : ComponentActivity() {
                 val existing = io.github.wolvie1975.tvdash.widget.TvdashWidgetStore.load(this@PhoneActivity)
                 val top = model.titles.firstOrNull()
                 val info = InfoStore.shortLeafText().ifBlank { InfoStore.shortWeatherText() }.ifBlank { existing.infoLine }
-                val liveCount = sportsGames.count { it.status == "live" || it.groupIsLive }
+                val liveCount = sportsGames.count(io.github.wolvie1975.tvdash.data.SportsStore::isLive)
                 val gamesLine = when {
                     liveCount > 0 -> "$liveCount live"
                     sportsGames.isNotEmpty() -> "${sportsGames.size} today"
@@ -332,6 +332,7 @@ class PhoneActivity : ComponentActivity() {
                                     session = model.plexSession,
                                     serverName = model.serverName,
                                     titles = model.titles,
+                                    libraryNewCount = model.libraryNewCount,
                                     busy = model.busy,
                                     error = model.error,
                                     tvOffSecondsLeft = tvOffSecondsLeft,
@@ -344,6 +345,7 @@ class PhoneActivity : ComponentActivity() {
                                     onOpenSports = { push(PhoneRoute.Sports) },
                                     onOpenSettings = { push(PhoneRoute.Settings) },
                                     onRefresh = model::refresh,
+                                    onRefreshLibraryCount = { model.refreshLibraryCountIfStale() },
                                     onExit = ::exitApp
                                 )
                                 PhoneRoute.Library -> LibraryHubScreen(

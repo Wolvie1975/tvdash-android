@@ -17,6 +17,7 @@ import io.github.wolvie1975.tvdash.bridge.checkLinkCode
 import io.github.wolvie1975.tvdash.bridge.connectPlex
 import io.github.wolvie1975.tvdash.bridge.createLinkCode
 import io.github.wolvie1975.tvdash.data.PlexCredentials
+import io.github.wolvie1975.tvdash.data.TileCounts
 import io.github.wolvie1975.tvdash.display.DisplayWatcher
 import io.github.wolvie1975.tvdash.display.TvState
 import io.github.wolvie1975.tvdash.playback.DeviceCodecs
@@ -31,6 +32,7 @@ import kotlinx.coroutines.withContext
 @UnstableApi
 internal class PhoneModel(application: Application) : AndroidViewModel(application) {
     private val credentials = PlexCredentials(application)
+    private val tilePrefs = application.getSharedPreferences("tvdash_tile_cache", 0)
     private var clientId: String? = null
     private var accountToken: String? = null
     private var session: PlexSession? = null
@@ -38,6 +40,10 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
     private var operationId = 0L
     private var networkAllowed = false
     private val resumeOverrides = mutableMapOf<String, Long>()
+    private var lastLibraryCountFetchMs = 0L
+
+    var libraryNewCount by mutableStateOf(0)
+        private set
 
     var busy by mutableStateOf(false)
         private set
@@ -57,6 +63,8 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
         private set
 
     init {
+        libraryNewCount = tilePrefs.getInt("library_new_count", 0)
+        lastLibraryCountFetchMs = tilePrefs.getLong("library_new_count_at_ms", 0L)
         // Hydrate immediately from PlaybackService if a live session already exists.
         val existingSession = PlaybackService.plexSession.value
         val existingServer = PlaybackService.serverName.value
@@ -176,14 +184,39 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
     private suspend fun getClientId(): String =
         clientId ?: withContext(Dispatchers.IO) { credentials.clientId() }.also { clientId = it }
 
+    fun refreshLibraryCountIfStale(force: Boolean = false) {
+        val connected = session ?: return
+        if (!networkAllowed) return
+        val now = System.currentTimeMillis()
+        if (!force && lastLibraryCountFetchMs > 0L && now - lastLibraryCountFetchMs < TileCounts.LIBRARY_REFRESH_INTERVAL_MS) {
+            return
+        }
+        viewModelScope.launch {
+            val sinceEpoch = (now / 1000L) - TileCounts.SEVEN_DAYS_SECS
+            val count = withContext(Dispatchers.IO) {
+                runCatching { connected.recentlyAddedCount(sinceEpoch) }.getOrNull()
+            } ?: return@launch
+            val value = count.toInt().coerceAtLeast(0)
+            libraryNewCount = value
+            lastLibraryCountFetchMs = now
+            tilePrefs.edit()
+                .putInt("library_new_count", value)
+                .putLong("library_new_count_at_ms", now)
+                .apply()
+        }
+    }
+
     private suspend fun loadTitles(token: String) {
         val id = getClientId()
-        val (connected, name, rows, secs, added) = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val sinceEpoch = (now / 1000L) - TileCounts.SEVEN_DAYS_SECS
+        val (connected, name, rows, secs, added, newCount) = withContext(Dispatchers.IO) {
             val connection = connectPlex(id, token)
             val cw = connection.continueWatching()
             val lib = runCatching { connection.sections() }.getOrDefault(emptyList())
             val recent = runCatching { connection.recentlyAdded(2u) }.getOrDefault(emptyList())
-            Penta(connection, connection.serverName(), cw, lib, recent)
+            val count = runCatching { connection.recentlyAddedCount(sinceEpoch) }.getOrNull()
+            Hexa(connection, connection.serverName(), cw, lib, recent, count)
         }
         session = connected
         plexSession = connected
@@ -195,6 +228,15 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
         PlaybackService.titles.value = rows
         PlaybackService.sections.value = secs
         PlaybackService.recentlyAdded.value = added
+        if (newCount != null) {
+            val value = newCount.toInt().coerceAtLeast(0)
+            libraryNewCount = value
+            lastLibraryCountFetchMs = now
+            tilePrefs.edit()
+                .putInt("library_new_count", value)
+                .putLong("library_new_count_at_ms", now)
+                .apply()
+        }
     }
 
     private fun runOperation(failure: String, requireNetwork: Boolean = true, block: suspend () -> Unit) {
@@ -227,7 +269,7 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
         super.onCleared()
     }
 
-    private data class Penta<A, B, C, D, E>(
-        val first: A, val second: B, val third: C, val fourth: D, val fifth: E
+    private data class Hexa<A, B, C, D, E, F>(
+        val first: A, val second: B, val third: C, val fourth: D, val fifth: E, val sixth: F
     )
 }

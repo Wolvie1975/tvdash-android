@@ -54,7 +54,7 @@ internal fun ScoreboardScreen(onBack: () -> Unit, onExit: () -> Unit) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val liveCount = games.count { it.status == "live" || it.groupIsLive }
+                    val liveCount = games.count(SportsStore::isLive)
                     MetroText(
                         when {
                             busy -> "refreshing…"
@@ -88,7 +88,7 @@ internal fun ScoreboardScreen(onBack: () -> Unit, onExit: () -> Unit) {
                 MetroText("loading today's games…", size = 14, color = Metro.Soft)
             } else if (games.isNotEmpty()) {
                 games.forEach { game ->
-                    val isLive = game.status == "live" || game.groupIsLive
+                    val isLive = SportsStore.isLive(game)
                     val watchApp = StreamingApps.matchWatchApp(game.broadcasts)
                         ?.takeIf { it.id in settings.enabledWatchServices }
                     Column(

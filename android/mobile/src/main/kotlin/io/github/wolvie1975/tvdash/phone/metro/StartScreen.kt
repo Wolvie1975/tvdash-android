@@ -17,10 +17,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.util.UnstableApi
 import io.github.wolvie1975.tvdash.bridge.ContinueItem
 import io.github.wolvie1975.tvdash.bridge.PlexSession
+import io.github.wolvie1975.tvdash.data.SportsStore
+import io.github.wolvie1975.tvdash.data.TileCounts
 import io.github.wolvie1975.tvdash.notices.NoticeWatcher
 import io.github.wolvie1975.tvdash.playback.PlaybackService
 import kotlinx.coroutines.delay
@@ -38,6 +43,7 @@ internal fun StartScreen(
     session: PlexSession?,
     serverName: String?,
     titles: List<ContinueItem>,
+    libraryNewCount: Int,
     busy: Boolean,
     error: String?,
     tvOffSecondsLeft: Int?,
@@ -50,18 +56,15 @@ internal fun StartScreen(
     onOpenSports: () -> Unit,
     onOpenSettings: () -> Unit,
     onRefresh: () -> Unit,
+    onRefreshLibraryCount: () -> Unit,
     onExit: () -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val notices by NoticeWatcher.counts.collectAsStateWithLifecycle()
     val settings by io.github.wolvie1975.tvdash.data.AppSettings.state.collectAsStateWithLifecycle()
+    val todaySports by SportsStore.today.collectAsStateWithLifecycle()
     val unpluggedId by PlaybackService.unpluggedPausedItemId.collectAsStateWithLifecycle()
-    val introProgress = remember { Animatable(if (settings.startupAnimation) 0f else 1f) }
-    LaunchedEffect(Unit) {
-        if (settings.startupAnimation) {
-            introProgress.animateTo(1f, tween(durationMillis = 520, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)))
-        }
-    }
     var clock by remember { mutableStateOf(LocalTime.now().format(clockFmt)) }
     var date by remember { mutableStateOf(LocalDate.now().format(dateFmt)) }
     LaunchedEffect(Unit) {
@@ -69,6 +72,47 @@ internal fun StartScreen(
             clock = LocalTime.now().format(clockFmt)
             date = LocalDate.now().format(dateFmt)
             delay(15_000)
+        }
+    }
+
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(lifecycleOwner, settings.sportsDbUrl) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            onRefreshLibraryCount()
+            if (settings.sportsDbUrl.isBlank()) return@repeatOnLifecycle
+            while (true) {
+                SportsStore.refresh(0)
+                nowMs = System.currentTimeMillis()
+                val intervalMs = if (SportsStore.today.value.liveCount > 0) {
+                    TileCounts.SPORTS_LIVE_REFRESH_MS
+                } else {
+                    TileCounts.SPORTS_IDLE_REFRESH_MS
+                }
+                delay(intervalMs)
+            }
+        }
+    }
+
+    val libraryTile = remember(libraryNewCount, serverName) {
+        TileCounts.libraryOnStart(libraryNewCount, serverName)
+    }
+    val sportsTile = remember(todaySports, settings.sportsDbUrl, nowMs, date) {
+        TileCounts.sportsOnStart(
+            hasAccount = settings.sportsDbUrl.isNotBlank(),
+            liveCount = todaySports.liveCount,
+            todayCount = todaySports.todayCount,
+            fetchedAtMs = todaySports.fetchedAtMs,
+            fetchedDayIso = todaySports.fetchedDayIso,
+            failed = todaySports.lastFetchFailed,
+            nowMs = nowMs,
+            currentDayIso = TileCounts.todayIso()
+        )
+    }
+    val introProgress = remember { Animatable(if (settings.startupAnimation) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (settings.startupAnimation) {
+            introProgress.animateTo(1f, tween(durationMillis = 520, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)))
         }
     }
 
@@ -231,7 +275,9 @@ internal fun StartScreen(
             )
             MetroTile(
                 title = "library",
-                subtitle = serverName ?: "movies · tv · collections",
+                subtitle = libraryTile.subtitle,
+                count = libraryTile.count,
+                contentDescription = libraryTile.contentDescription,
                 subtitleColor = Color(0xFFE0F4FC),
                 background = Metro.Accent,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -293,7 +339,9 @@ internal fun StartScreen(
             if (settings.showGamesTile) {
                 MetroTile(
                     title = "sports",
-                    subtitle = "scores · watch",
+                    subtitle = sportsTile.subtitle,
+                    count = sportsTile.count,
+                    contentDescription = sportsTile.contentDescription,
                     subtitleColor = Color(0xFFFADBD8),
                     background = Color(0xFFB13A30),
                     modifier = Modifier.weight(1f).fillMaxHeight(),
