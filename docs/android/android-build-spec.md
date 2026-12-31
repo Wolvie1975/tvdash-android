@@ -27,7 +27,7 @@ Written 2026-12-24, monitor part rewritten 2026-12-31, for a coding agent. Branc
 
 | File | What it holds |
 |---|---|
-| [`screens/`](screens/) | TV: `tv-01` to `tv-22`, 1920 × 1080, each dark and as `-light`. Phone: drawn at 390 × 844 dp, saved at 2× |
+| [`screens/`](screens/) | TV: `tv-01` to `tv-23`, 1920 × 1080, each dark and as `-light`. Phone: drawn at 390 × 844 dp, saved at 2× |
 | [`screensavers.html`](screensavers.html) | Both screensavers, moving. The TV's is in the old colors |
 | [`measurements.csv`](measurements.csv) | Position, size, font, color and corner radius of everything on the **phone** screens. **Use it for exact numbers there.** For the TV, the numbers are in sections 4 and 5 |
 | [`../android-test-app-spec.md`](../android-test-app-spec.md) | The test app that comes first |
@@ -568,7 +568,7 @@ The picture is in 4.5. A video fills the screen, with no dock.
 
 <img src="screens/tv-15-settings.png" width="480"> <img src="screens/tv-20-settings-ticker.png" width="480">
 
-Nine pages on the left, 520 wide and 90 high every 102, each with one line on its state. The open one shows on the right at once, 1164 wide.
+Ten pages on the left, 520 wide and 80 high every 92, each with one line on its state. The open one shows on the right at once, 1164 wide.
 
 | Page | Rows (default) |
 |---|---|
@@ -578,6 +578,7 @@ Nine pages on the left, 520 wide and 90 high every 102, each with one line on it
 | Sports | Show Sports (on) · a switch per service: YouTube TV, ESPN, Prime Video, Netflix, Apple TV (on), Peacock, Paramount+ (off) |
 | Ticker | **Ticker over Plex** (on) · What it shows: Live scores, News, Kansas City, Sports, Entertainment (on), Your topics, Tech (off) · Headlines from the last 3, 6, 12 or 24 hours (6) · Ticker speed (Normal) · **A live preview** at the top |
 | Playback | **Keep playing in the corner** (on; off pauses instead) · Quality at home (Original) · Quality away from home (1080p) · Skip intros by itself (off) · Play the next episode by itself (on) |
+| Server | Load now · **Scan all** and a Scan per library · who's watching, with Stop. See **Server** below |
 | Texts and calls | On the TV (Name, Count only, Off; Name) · Notification access · Show over other apps, for 9.4 and 9.6. The last two open Android's settings |
 | About | Status of each account · Version · What's new · Save a log |
 | Quit tvdash | Quits straight away and saves the place (9.5). Text in `live` |
@@ -598,8 +599,18 @@ Nine pages on the left, 520 wide and 90 high every 102, each with one line on it
   - Remove and Sign out ask once: the button turns into **Press again**, for 5 seconds.
   - A page that can't load because of an account, such as Sports with a rejected password, has a button **Fix in Settings** that opens Accounts with that field open.
   - **Today's app is not there yet:** Plex can only be signed in on the phone, and the password is saved without a check.
+- **Server**, v1's page for the Plex server:
+
+  <img src="screens/tv-23-settings-server.png" width="480">
+
+  - Five boxes: watching, converting (transcodes), Mb/s sent, processor, memory. Refresh every 10 seconds while the page is open, and not after.
+  - Libraries two across, 96 high, with the count and the last scan. A scan shows its progress in the box. **Scan all** does every library. New titles show in the Library without a restart.
+  - Watching now: title, device and quality. **Stop** ends someone else's stream and asks once with **Press again**, as in v1. The phone's own video has no Stop here.
+  - Four libraries and three streams in view, more turn a page at a time.
+  - Only the server's owner can do this. Not the owner: "Only the server's owner can see this", and no buttons.
+  - **The code:** `scan`, `terminate`, `activities`, `resources` and `bandwidth` are in `crates/media/src/plex.rs`. `crates/mobile` doesn't export them yet.
 - **Ticker's preview**, as in v1: the real bar of 5.12, fitted to the page's width and running, with the newest live scores and headlines. Every change shows in it at once. With Ticker over Plex off it's dimmed to 40%. It fetches when the page opens and stops when it closes. Nothing yet: "Nothing to show yet".
-- **The phone (8.8) keeps its own eight pages**, without Ticker, with the same settings and stored values.
+- **The phone (8.8) keeps its own eight pages**, without Ticker and Server, with the same settings and stored values.
 
 ### 5.11 Screensaver: windows trade places
 
