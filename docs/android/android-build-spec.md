@@ -537,10 +537,10 @@ Only a launcher: no games, news or suggestions. Games are in Sports, on Home and
 <img src="screens/tv-14-sports.png" width="720">
 
 - Tabs: **Today** · one per league with games. The date with ‹ › sits after them.
-- **Large cards**, 420 high, 842 wide: live games, up to 2, else the next 2. `Live, Q3 8:12`, league and place, teams 46 with their logos, score 68, **Watch on YouTube TV** (9.3) and **Details**. A third live game is first in the grid below, with its clock in `live`.
-- **A service Jason doesn't have:** no Watch button, only the channel and Details.
-- **Later and finished:** 4 across, 196 high, with the start time and service, or `Final` and the league. It scrolls. A click opens the game's page, which has the same Watch button.
-- The page opens on the first Watch button.
+- **Large cards**, 420 high, 842 wide: live games, up to 2, else the next 2. `Live, Q3 8:12`, league and channel (`NBA, on NBC`), teams 46 with their logos, score 68, **Open YouTube TV** (9.3) and **Details**. A third live game is first in the grid below, with its clock in `live`.
+- **A service Jason doesn't have:** no Open button, only the channel and Details.
+- **Later and finished:** 4 across, 196 high, with the start time and channel, or `Final` and the league. More than eight turn a page at a time, as in Browse all. A click opens the game's page, which has the same Open button and the place.
+- The page opens on the first Open button.
 - The leading score is 700, the other 400. Tied or not started: both 600.
 - Team colors come from the team's logo. No logo: `box-high`.
 - One day at a time. Refresh every 60 seconds while a game is live, else every 10 minutes. Focus stays on the same game.
@@ -902,7 +902,7 @@ Logos are in `assets/logos` and colors in [`brand.rs`](https://github.com/Wolvie
 | 4 | Netflix | Its NFL games |
 | 5 | Apple TV | MLS |
 
-3. Open the closest thing available: the game itself, else the channel, else the app.
+3. The button opens the service's app, not the game or the channel: the schedule has channel names but no links for watching. The game's channel is shown on the card, so Jason knows what to pick.
 4. **No match: no button.** Show "On Paramount+, which you don't have", or just the channel.
 
 Keep this table in one data file, easy to change. Check the channel list with Jason; rights change every season.
