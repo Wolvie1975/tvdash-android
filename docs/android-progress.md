@@ -5,6 +5,11 @@ and [external-display test plan](android-test-app-spec.md).
 
 ## Resume here
 
+**Next: the UI update for the monitor, branch `Feature/ui-update`.** Build it from
+[`ui-update/ui-update-build-spec.md`](ui-update/ui-update-build-spec.md), one step of its section 3 at a time.
+Jason approved its pages on 2026-12-31. **Nothing of it is built yet.** Step A1, the six tests on the Pixel and the
+Vizio, comes first. Everything below describes the app as built, with the old Windows look.
+
 **Milestone 14 (final milestone) is built and verified on the Pixel + TV.**
 Added:
 - **tvdash adaptive launcher icon** (`ic_launcher.xml`, `ic_launcher_round.xml`,

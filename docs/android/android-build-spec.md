@@ -1,5 +1,8 @@
 # tvdash v2 for Android: build spec
 
+> **The monitor part is replaced (2026-12-31).** For everything on the TV, and the phone while it's plugged in, use
+> [`../ui-update/ui-update-build-spec.md`](../ui-update/ui-update-build-spec.md) instead of sections 2, 4, 5, 6.1, 7, 9.3, 9.4, 9.6 and 10 here.
+
 Written 2026-12-24, TV part changed 2026-12-27, for a coding agent. Branch `development`, folder `android/`.
 
 **What it is:** one Android app for one phone (Pixel 11, Android 17). Plugged into the TV, the TV shows a dashboard called **Windows** and the phone sits under it as a display. Unplugged, the phone is a full touch app in a **Metro** style.
