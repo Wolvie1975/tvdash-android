@@ -335,7 +335,7 @@ Home · Apps · Information · Library · Collections · Sports · Settings, spr
 
 - **Place:** top right on every page, Home too, so it never jumps: 1400, 32, 488 × 274, radius 40, an outline of 5 px in `primary`. On it: **Pause**, **Close**, the title and the time left. Close stops it and saves the place.
 - **The page makes room.** Its area is 1196 wide (x 180 to 1376) instead of 1708. The column on the right holds the video, then the clock (circle of 232) and the weather at y 330, the Leaf at 586, 212 high, and the live or next game at 822, 226 high. The status pill goes. Home already has the place, so nothing moves there. **The video never covers anything.**
-- **What gives way:** rows and grids show fewer across (a letter's posters 4 instead of 6, the Library's groups 2 across instead of 3, letters 5, apps 3, games 3, people 5). Pages in two parts: the left one gets 380 wide and the right one 792. Information leaves out its Leaf and texts panels, because the column shows the Leaf and the dock the counts. A click on the Leaf there turns the alarm on.
+- **What gives way:** rows and grids show fewer across (a letter's posters 4 instead of 6, the Library's groups 2 titles instead of 3, letters 5, apps 3, games 3, people 5). Pages in two parts: the left one gets 380 wide and the right one 792. Information leaves out its Leaf and texts panels, because the column shows the Leaf and the dock the counts. A click on the Leaf there turns the alarm on.
 - A click on the video, or **V**, makes it full screen again: 300 ms, `cubic-bezier(0.3, 0.7, 0.2, 1)`.
 - **It's the same player and the same `SurfaceView`**, moved and resized. Never make a second one, and never restart the video. A `SurfaceView` can't be clipped, so draw the round corners over it in `bg`.
 - Playing something else replaces it, and saves the old one's place.
@@ -473,15 +473,15 @@ Only a launcher: no games, news or suggestions. Games are in Sports, on Home and
 
 - Tabs beside the title: **TV series** · Movies · Browse all.
 - **TV series and Movies are one screen each, with a fixed set of titles. Nothing scrolls.**
-- Big picture 1708 × 300: the highlighted title at 72, its facts, **Resume** or Play, and Episodes or Movie page. It changes 250 ms after focus rests on a poster.
-- **Three groups beside each other**, 529 wide and 60 apart, headings at y 466, posters from y 524. Six titles each, 3 across and 2 down, 167 × 251, radius 26, 14 apart.
-  - TV series: Continue watching · Start watching (numbered 1 to 6) · Recently released.
+- Big picture 1708 × 576: the highlighted title at 112, its facts, a bar of 560 × 12 when it's started, **Resume** or Play, and Episodes or Movie page. It changes 250 ms after focus rests on a poster.
+- **Three groups beside each other**, 529 wide and 60 apart, headings at y 742, posters at y 797. **Three titles each**, 167 × 251, radius 26, 14 apart.
+  - TV series: Continue watching · Start watching (numbered 1 to 3) · Recently released.
   - Movies: Continue watching · Recently added · Recently released.
 - No names under the posters. The poster has its own, and the big picture names the highlighted one. Without a poster: `box-high` with the title. A started title has a bar at the bottom, 6 high.
-- The seventh title and later aren't here. They're in Browse all.
-- Fewer than six: leave the places empty. An empty group goes, and the others keep their size and move left.
-- ←→ go from group to group, ↑ from the top row goes to Resume. A click on a poster opens its page.
-- With a video in the corner: each group is 2 across, so four titles, and the groups are 76 apart.
+- **A click on a group's heading** opens all of it, in the layout of a letter in Browse all. The heading takes focus with ↑ from its posters.
+- Fewer than three: leave the places empty. An empty group goes, and the others keep their size and move left.
+- ←→ go through all nine, ↑ from a heading goes to Resume. A click on a poster opens its page.
+- With a video in the corner: each group has two titles, and the groups are 76 apart. The picture is 1196 wide, its title 96.
 
 **Browse all**
 
