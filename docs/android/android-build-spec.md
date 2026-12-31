@@ -549,14 +549,15 @@ The picture is in 4.5. A video fills the screen, with no dock.
 
 <img src="screens/tv-15-settings.png" width="720">
 
-Eight pages on the left, 520 wide, each with one line on its state. The open one shows on the right at once, 1164 wide.
+Nine pages on the left, 520 wide, each with one line on its state. The picture is from before Ticker had its own page. The open one shows on the right at once, 1164 wide.
 
 | Page | Rows (default) |
 |---|---|
 | Display | **Light and dark** (By time) · Screensaver (after 10 min) · Preview screensaver · Dim the screensaver at night, 10 PM to 6 AM (on) · **Colors from the artwork**, for dark (on) · Opening animation (on) · Preview opening · Time format (12-hour) · Text size (Normal) · Picture size (Fit to TV) · Resolution, opens Android's display settings |
 | Accounts | Plex · Nissan Leaf · Leaf alarm rings early (Off, 5, 10, 15 min; Off) · MyNewsFeed scores · Weather: Units (°F), Location. A click on an account: details, sign in or out |
 | Apps | A switch per app (on), last used first. Not installed: Install |
-| Sports and ticker | Show Sports (on) · a switch per service: YouTube TV, ESPN, Prime Video, Netflix, Apple TV (on), Peacock, Paramount+ (off) · **Ticker over Plex** (on) · What it shows: Live scores, News, Kansas City, Sports, Entertainment (on), Your topics, Tech (off) · Headlines from the last 3, 6, 12 or 24 hours (6) · Ticker speed (Normal) |
+| Sports | Show Sports (on) · a switch per service: YouTube TV, ESPN, Prime Video, Netflix, Apple TV (on), Peacock, Paramount+ (off) |
+| Ticker | **Ticker over Plex** (on) · What it shows: Live scores, News, Kansas City, Sports, Entertainment (on), Your topics, Tech (off) · Headlines from the last 3, 6, 12 or 24 hours (6) · Ticker speed (Normal) · **A live preview**, fixed above the rows |
 | Playback | **Keep playing in the corner** (on; off pauses instead) · Quality at home (Original) · Quality away from home (1080p) · Skip intros by itself (off) · Play the next episode by itself (on) |
 | Texts and calls | On the TV (Name, Count only, Off; Name) · Notification access · Show over other apps, for 9.4 and 9.6. The last two open Android's settings |
 | About | Status of each account · Version · What's new · Save a log |
@@ -564,7 +565,8 @@ Eight pages on the left, 520 wide, each with one line on its state. The open one
 
 - **Rows:** 102 high, name 26 / 600, help 20, value 24 in `primary`. Switches 88 × 50. The focused row is `box-high`.
 - A click opens, flips a switch, or goes to the next choice. ←→ also changes a choice. Changes apply and save straight away. Long pages scroll.
-- **The phone (8.8) keeps its own eight pages**, with the same settings and stored values.
+- **Ticker's preview**, as in v1: the real bar of 5.12, fitted to the page's width and running, with the newest live scores and headlines. Every change shows in it at once, and it stays in view while the rows scroll. With Ticker over Plex off it's dimmed to 40%. It fetches when the page opens and stops when it closes. Nothing yet: "Nothing to show yet".
+- **The phone (8.8) keeps its own eight pages**, without Ticker, with the same settings and stored values.
 
 ### 5.11 Screensaver: windows trade places
 
@@ -988,7 +990,7 @@ These have no picture. Build a plain version in the page's own style, and show i
 | **TV screensaver in the new look** | 5.11 |
 | TV pages with a video in the corner, other than Home and Library | The rule in 4.4 |
 | **Change what's next** (5.1) | A list like the Library's shelf |
-| Seven of the eight Settings pages | Same frame and rows as Display |
+| Eight of the nine Settings pages | Same frame and rows as Display |
 | Collection letters on the phone | Same as 8.3 |
 
 ---
