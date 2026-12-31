@@ -521,13 +521,14 @@ Only a launcher: no games, news or suggestions. Games are in Sports, on Home and
 **All**
 
 - Tabs: **In progress** · A to Z. Cards 3 across, 289 high, three in view downwards. Each has three posters over each other, starting with the next to watch, the name, `4 of 11 watched`, and a bar.
-- Nothing in progress: opens on A to Z. Typing a letter jumps to it.
+- More than nine: the wheel, or ↓ from the last row, turns to the next nine, as in Browse all.
+- Nothing in progress: opens on A to Z. Typing a letter turns to the page it's on.
 
 **One**
 
 - Beside the title: **Back**, the order (collection, release date, A to Z), **Hide watched**. Both are remembered per collection.
 - Left, 560 × 908: the highlighted movie, 250 ms after focus, with `Next, 3 of 7 watched`, title 72, year and length, **Play** (Resume if started) · Movie page.
-- Right: posters 4 across, 350 high, with year. **Watched** as a label on the poster, the next one as a pill.
+- Right: posters 4 across, 350 high, with year. **Watched** as a label on the poster, the next one as a pill. Two rows, 8 movies, in view. More turn a page at a time, as in Browse all.
 - Opens on the next movie to watch, or on the movie you came from. The next movie is the one in progress, else the first unwatched, else the first.
 - More than 24 movies, by release date: decade buttons above them.
 
