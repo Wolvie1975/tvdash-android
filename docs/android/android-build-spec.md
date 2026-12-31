@@ -27,7 +27,7 @@ Written 2026-12-24, monitor part rewritten 2026-12-31, for a coding agent. Branc
 
 | File | What it holds |
 |---|---|
-| [`screens/`](screens/) | TV: `tv-01` to `tv-19`, 1920 × 1080, each dark and as `-light`. Phone: drawn at 390 × 844 dp, saved at 2× |
+| [`screens/`](screens/) | TV: `tv-01` to `tv-20`, 1920 × 1080, each dark and as `-light`. Phone: drawn at 390 × 844 dp, saved at 2× |
 | [`screensavers.html`](screensavers.html) | Both screensavers, moving. The TV's is in the old colors |
 | [`measurements.csv`](measurements.csv) | Position, size, font, color and corner radius of everything on the **phone** screens. **Use it for exact numbers there.** For the TV, the numbers are in sections 4 and 5 |
 | [`../android-test-app-spec.md`](../android-test-app-spec.md) | The test app that comes first |
@@ -566,25 +566,26 @@ The picture is in 4.5. A video fills the screen, with no dock.
 
 ### 5.10 Settings
 
-<img src="screens/tv-15-settings.png" width="720">
+<img src="screens/tv-15-settings.png" width="480"> <img src="screens/tv-20-settings-ticker.png" width="480">
 
-Nine pages on the left, 520 wide, each with one line on its state. The picture is from before Ticker had its own page. The open one shows on the right at once, 1164 wide.
+Nine pages on the left, 520 wide and 90 high every 102, each with one line on its state. The open one shows on the right at once, 1164 wide.
 
 | Page | Rows (default) |
 |---|---|
-| Display | **Light and dark** (By time) · Screensaver (after 10 min) · Preview screensaver · Dim the screensaver at night, 10 PM to 6 AM (on) · **Colors from the artwork**, for dark (on) · Opening animation (on) · Preview opening · Time format (12-hour) · Text size (Normal) · Picture size (Fit to TV) · Resolution, opens Android's display settings |
+| Display | **Light and dark** (By time) · Screensaver (after 10 min), with **Preview** · Dim the screensaver at night, 10 PM to 6 AM (on) · **Colors from the artwork**, for dark (on) · Opening animation (on), with **Preview** · Time format (12-hour) · Text size (Normal) · Picture size (Fit to TV) · Resolution, opens Android's display settings |
 | Accounts | Plex · Nissan Leaf · Leaf alarm rings early (Off, 5, 10, 15 min; Off) · MyNewsFeed scores · Weather: Units (°F), Location. A click on an account: details, sign in or out |
 | Apps | A switch per app (on), last used first. Not installed: Install |
 | Sports | Show Sports (on) · a switch per service: YouTube TV, ESPN, Prime Video, Netflix, Apple TV (on), Peacock, Paramount+ (off) |
-| Ticker | **Ticker over Plex** (on) · What it shows: Live scores, News, Kansas City, Sports, Entertainment (on), Your topics, Tech (off) · Headlines from the last 3, 6, 12 or 24 hours (6) · Ticker speed (Normal) · **A live preview**, fixed above the rows |
+| Ticker | **Ticker over Plex** (on) · What it shows: Live scores, News, Kansas City, Sports, Entertainment (on), Your topics, Tech (off) · Headlines from the last 3, 6, 12 or 24 hours (6) · Ticker speed (Normal) · **A live preview** at the top |
 | Playback | **Keep playing in the corner** (on; off pauses instead) · Quality at home (Original) · Quality away from home (1080p) · Skip intros by itself (off) · Play the next episode by itself (on) |
 | Texts and calls | On the TV (Name, Count only, Off; Name) · Notification access · Show over other apps, for 9.4 and 9.6. The last two open Android's settings |
 | About | Status of each account · Version · What's new · Save a log |
 | Quit tvdash | Quits straight away and saves the place (9.5). Text in `live` |
 
-- **Rows:** 102 high, name 26 / 600, help 20, value 24 in `primary`. Switches 88 × 50. The focused row is `box-high`.
-- A click opens, flips a switch, or goes to the next choice. ←→ also changes a choice. Changes apply and save straight away. Long pages scroll.
-- **Ticker's preview**, as in v1: the real bar of 5.12, fitted to the page's width and running, with the newest live scores and headlines. Every change shows in it at once, and it stays in view while the rows scroll. With Ticker over Plex off it's dimmed to 40%. It fetches when the page opens and stops when it closes. Nothing yet: "Nothing to show yet".
+- **Nothing scrolls:** every page fits on the screen. Apps is in two columns.
+- **Rows:** 83 high every 87, name 26 / 600, help 20, value 24 in `primary`. Switches 88 × 50. The focused row is `box-high`.
+- A click opens, flips a switch, or goes to the next choice. ←→ also changes a choice. Changes apply and save straight away. On Ticker every choice is a button of 60, the ones that are on in `primary`.
+- **Ticker's preview**, as in v1: the real bar of 5.12, fitted to the page's width and running, with the newest live scores and headlines. Every change shows in it at once. With Ticker over Plex off it's dimmed to 40%. It fetches when the page opens and stops when it closes. Nothing yet: "Nothing to show yet".
 - **The phone (8.8) keeps its own eight pages**, without Ticker, with the same settings and stored values.
 
 ### 5.11 Screensaver: windows trade places
