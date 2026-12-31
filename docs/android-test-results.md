@@ -1,5 +1,19 @@
 # Pixel 11 and Vizio V4K55C-0801
 
+## December 31, 2026 · Step A1 (UI update) · Desktop · Activity
+
+| Test | Result | Notes |
+|---|---|---|
+| **a** Open from TV taskbar | **Pass** | Confirmed by Jason on Pixel + Vizio in Desktop mode. |
+| **b** Open Netflix, then back | **Pass** | One click on **tvdash test** in the TV taskbar returned to the same screen. |
+| **c** Messages as small window over video | **Fail** | Android 17 Desktop mode ignored `setLaunchBounds(Rect(1160, 80, 1880, 940))` and launched `com.google.android.apps.messaging` in `mode=fullscreen` with `visible=false` behind `TvActivity`. Per spec section 3, Messages will open full screen. |
+| **d** Unplug / plug in 5× during video | **Pass** | Video paused and phone showed the same position. |
+| **e** Black phone screen keeps TV on | *Pending* | Verify during evening / prolonged session. |
+| **f** Full screen ↔ Corner video | **Pass** | Moved/resized the same `SurfaceView` smoothly with no restart or black flash. |
+| **2.4** Pause active streaming media | *Pending* | Test `MediaSessionManager.getActiveSessions` pause button in Test menu. |
+
+**Decision:** Because **a**, **b**, and **d** passed (and **f** passed), proceed with **`TvActivity` as one normal Android window** (Step A2). Messages opens full screen.
+
 ## December 28, 2026 · Step 3 release · Desktop
 
 - Connecting HDMI while the app was open produced separate screens but a black TV picture. The media session reported a MediaCodecVideoRenderer error at 00:00.

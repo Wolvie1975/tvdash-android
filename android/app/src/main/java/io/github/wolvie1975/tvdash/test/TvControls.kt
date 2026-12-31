@@ -1,6 +1,9 @@
 package io.github.wolvie1975.tvdash.test
 
 import android.view.KeyEvent
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,6 +19,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -125,7 +129,32 @@ internal fun TvScreen(displayId: Int, controls: TvControls) {
                     controls.hide()
                 }
             }
-            Video(displayId, Modifier.aspectRatio(16f / 9))
+            var inCorner by remember { mutableStateOf(false) }
+            val density = LocalDensity.current
+            val fullW = with(density) { size.width.toDp() }
+            val fullH = with(density) { size.height.toDp() }
+            val scale = if (size.width > 0 && size.height > 0) {
+                minOf(size.width / 1920f, size.height / 1080f)
+            } else 1f
+            val targetW = if (inCorner) with(density) { (488f * scale).toDp() } else fullW
+            val targetH = if (inCorner) with(density) { (274f * scale).toDp() } else fullH
+            val targetX = if (inCorner) with(density) { (1400f * scale).toDp() } else 0.dp
+            val targetY = if (inCorner) with(density) { (32f * scale).toDp() } else 0.dp
+            val animSpec = tween<androidx.compose.ui.unit.Dp>(300, easing = CubicBezierEasing(0.3f, 0.7f, 0.2f, 1f))
+            val animW by animateDpAsState(targetW, animSpec, label = "vw")
+            val animH by animateDpAsState(targetH, animSpec, label = "vh")
+            val animX by animateDpAsState(targetX, animSpec, label = "vx")
+            val animY by animateDpAsState(targetY, animSpec, label = "vy")
+            Box(Modifier.fillMaxSize()) {
+                Video(
+                    displayId,
+                    if (size.width > 0 && size.height > 0) {
+                        Modifier.offset(x = animX, y = animY).size(width = animW, height = animH)
+                    } else {
+                        Modifier.fillMaxSize()
+                    }
+                )
+            }
             if (controls.visible) {
                 Column(
                     Modifier.align(Alignment.BottomCenter).padding(20.dp)
@@ -148,11 +177,22 @@ internal fun TvScreen(displayId: Int, controls: TvControls) {
                                 contentAlignment = Alignment.Center
                             ) { Label(label) }
                         }
+                        Spacer(Modifier.width(12.dp))
+                        Box(
+                            Modifier.height(52.dp)
+                                .background(if (inCorner) Color(0xFF28604A) else Color.DarkGray)
+                                .clickable {
+                                    inCorner = !inCorner
+                                    EventLog.record("TV video corner=$inCorner on display $displayId")
+                                }
+                                .padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.Center
+                        ) { Label(if (inCorner) "Full" else "Corner") }
                         Spacer(Modifier.width(16.dp))
                         Label(position(player))
                     }
                     Spacer(Modifier.height(6.dp))
-                    Label("${size.width}×${size.height}   Focus $focused   Key ${controls.lastKey}   Click ${controls.lastClick}", 14)
+                    Label("${size.width}×${size.height}   Focus $focused   Key ${controls.lastKey}   Click ${controls.lastClick}   Corner $inCorner", 14)
                 }
             }
         }

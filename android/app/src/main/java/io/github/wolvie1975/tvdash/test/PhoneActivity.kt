@@ -4,11 +4,14 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
 import android.hardware.display.DisplayManager
+import android.media.session.MediaSessionManager
 import android.os.Build
 import android.os.Bundle
 import android.view.Display
 import android.view.SurfaceView
 import android.view.WindowManager
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -122,6 +125,20 @@ fun TestMenu(
         }
         Action("Other apps", openOtherApps)
         Action("Texts and calls", openNotices)
+        Action("Pause active media (2.4)") {
+            val mgr = context.getSystemService(MediaSessionManager::class.java)
+            val listener = ComponentName(context, NoticeWatcher::class.java)
+            runCatching {
+                val sessions = mgr?.getActiveSessions(listener).orEmpty()
+                EventLog.record("Active media sessions: ${sessions.size}")
+                sessions.forEach { s ->
+                    s.transportControls.pause()
+                    EventLog.record("Sent pause to ${s.packageName}")
+                }
+            }.onFailure { err ->
+                EventLog.record("Pause active media failed: ${err.javaClass.simpleName}: ${err.message}")
+            }
+        }
         Label("player created: ${EventLog.creations}")
         Action("Copy event log") {
             context.getSystemService(ClipboardManager::class.java)
@@ -240,6 +257,14 @@ class PhoneActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Spec 2.1 step 2: if launched from the TV's taskbar, open TvActivity there and close.
+        val myDisplayId = display?.displayId ?: Display.DEFAULT_DISPLAY
+        if (myDisplayId != Display.DEFAULT_DISPLAY) {
+            EventLog.record("PhoneActivity launched on external display $myDisplayId; forwarding to TvActivity")
+            openTv(this, myDisplayId)
+            finish()
+            return
+        }
         val prefs = getPreferences(MODE_PRIVATE)
         usePresentation = prefs.getBoolean("presentation", false)
         DisplayWatcher.start(this)
@@ -247,6 +272,21 @@ class PhoneActivity : ComponentActivity() {
             val state by DisplayWatcher.state.collectAsStateWithLifecycle()
             val tv = state as? TvState.Connected
             var otherAppDisplay by rememberSaveable { mutableStateOf<Int?>(null) }
+            var blackScreen by rememberSaveable { mutableStateOf(false) }
+            var blackReveal by remember { mutableStateOf(false) }
+            LaunchedEffect(blackScreen, blackReveal, tv) {
+                val activeBlack = blackScreen && tv != null && !blackReveal
+                window.attributes = window.attributes.apply {
+                    screenBrightness = if (activeBlack) 0f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                }
+                val bars = WindowCompat.getInsetsController(window, window.decorView)
+                if (activeBlack) bars.hide(WindowInsetsCompat.Type.systemBars())
+                else bars.show(WindowInsetsCompat.Type.systemBars())
+                if (blackReveal) {
+                    delay(5000)
+                    blackReveal = false
+                }
+            }
             LaunchedEffect(tv?.displayId, reopen, otherAppDisplay) {
                 window.decorView.keepScreenOn = tv != null
                 if (otherAppDisplay != null && otherAppDisplay == tv?.displayId) {
@@ -263,6 +303,33 @@ class PhoneActivity : ComponentActivity() {
             var menu by rememberSaveable { mutableStateOf(false) }
             var otherApps by rememberSaveable { mutableStateOf(false) }
             var notices by rememberSaveable { mutableStateOf(false) }
+            val activeBlack = blackScreen && tv != null && !menu && !otherApps && !notices
+            if (activeBlack) {
+                Box(
+                    Modifier.fillMaxSize().background(Color.Black).clickable { blackReveal = true },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (blackReveal) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Label("Running on the TV", 20)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Action("Show on TV") {
+                                    otherAppDisplay = null
+                                    reopen++
+                                }
+                                Action("Exit black") {
+                                    blackScreen = false
+                                    blackReveal = false
+                                }
+                            }
+                        }
+                    }
+                }
+                return@setContent
+            }
             Column(
                 Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding(),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -289,6 +356,12 @@ class PhoneActivity : ComponentActivity() {
                     } else {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Action("Test menu") { menu = true }
+                            if (tv != null) {
+                                Action("Black screen") {
+                                    blackScreen = true
+                                    blackReveal = false
+                                }
+                            }
                             if (tv != null && (needsFocus || otherAppDisplay == tv.displayId)) {
                                 Action("Show on TV") {
                                     if (presentation == null || otherAppDisplay != null) {

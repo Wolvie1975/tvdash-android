@@ -41,7 +41,19 @@ Starting with **Part C (phone-only updates)**.
     reads accounts from storage without starting `PhoneActivity`/`PlaybackService`), registered
     in `AndroidManifest.xml`, and scheduled in `onEnabled`/`onUpdate` (cancelled in `onDisabled`).
   - Wired `PhoneActivity.kt` to save the new snapshot fields.
-- **Part C complete.** **Next:** **Part A1** (test app checks `a`–`f` on the Pixel and Vizio in Desktop mode, plus pausing a streaming app on TV-off).
+- **Part C complete.**
+- **Step A1 (in progress, paused):**
+  - Updated `android/app` test app for checks `a` (taskbar forward to `TvActivity`), `c` (Messages `setLaunchBounds` small window), `e` (black screen toggle), `f` (full screen ↔ corner `SurfaceView` animation), and `2.4` (`MediaSessionManager.getActiveSessions` pause button).
+  - Results logged in [android-test-results.md](android-test-results.md):
+    - **a** (open from TV taskbar): **Pass**
+    - **b** (Netflix then back via taskbar): **Pass**
+    - **c** (Messages small window over video): **Fail** — Android 17 Desktop mode ignored `setLaunchBounds` and opened Messages in `mode=fullscreen` with `visible=false` behind `TvActivity`. Per spec section 3, Messages will open full screen.
+    - **d** (unplug / plug in 5× during video): **Pass**
+    - **e** (black phone screen keeps TV on): **Pending**
+    - **f** (full screen ↔ corner `SurfaceView`): **Pass**
+    - **2.4** (pause active streaming media): **Pending**
+  - **Decision:** Since **a**, **b**, **d**, and **f** passed, proceed with **`TvActivity` as one normal Android window** in **Step A2**.
+  - **Next (resume here):** finish quick checks **e** and **2.4** on the Pixel + Vizio, then start **Step A2** (`TvActivity` as the single window in `android/mobile`).
 
 **Milestone 14 (final milestone) is built and verified on the Pixel + TV.**
 Added:
