@@ -27,7 +27,7 @@ Written 2026-12-24, monitor part rewritten 2026-12-31, for a coding agent. Branc
 
 | File | What it holds |
 |---|---|
-| [`screens/`](screens/) | TV: `tv-01` to `tv-23`, 1920 × 1080, each dark and as `-light`. Phone: drawn at 390 × 844 dp, saved at 2× |
+| [`screens/`](screens/) | TV: `tv-01` to `tv-24`, 1920 × 1080, each dark and as `-light`. Phone: drawn at 390 × 844 dp, saved at 2× |
 | [`screensavers.html`](screensavers.html) | Both screensavers, moving. The TV's is in the old colors |
 | [`measurements.csv`](measurements.csv) | Position, size, font, color and corner radius of everything on the **phone** screens. **Use it for exact numbers there.** For the TV, the numbers are in sections 4 and 5 |
 | [`../android-test-app-spec.md`](../android-test-app-spec.md) | The test app that comes first |
@@ -663,18 +663,26 @@ Live scores and headlines, moving along the bottom of a full-screen Plex video. 
 
 A moving version of the phone's is on Jason's preview page, "tvdash v2 openings". The TV version there is Beam's, so ignore it. Times are in milliseconds.
 
-### 6.1 TV (not drawn yet)
+### 6.1 TV: the evening unrolls (2.5 s)
 
-The built one, a ring and seven windows flying in, belonged to the Windows look. **Until Jason has seen a new one, build this plain version**, 1.2 seconds, on `bg`:
+<img src="screens/tv-24-opening.png" width="480">
+
+On `bg`, in the look of the hour. **Proposed, Jason hasn't approved it yet.** The clock is the only thing on screen, then it takes its place and the evening rolls out from Now:
 
 | Start | Length | What |
 |---|---|---|
-| 0 | 500 | The time fades in and grows in the middle |
-| 300 | 600 | It moves to its place in Home's header |
-| 500 | 400 | The dock slides in from the left, and the timeline comes up from below |
-| 700 + 50 per block | 300 | The blocks fade in, from now to later |
+| 60 | 360 | The time fades in at the middle of the screen, at 1.8 times its size on Home, growing to 2 |
+| 580 | 720 | It moves to its place in Home's header, `cubic-bezier(0.6, 0, 0.15, 1)` |
+| 650 | 550 | The dock slides in from the left. Its items follow from 800, 55 apart, 380 each, 14 px from the left |
+| 1000 | 450 | The Now line draws downwards. Its label fades in |
+| 1000 | 800 | The timeline's panel opens from left to right |
+| 1120 to 1770 | 550 each | Hours and blocks open from left to right, each when the time reaches its left edge |
+| 1300 | 350 | Day and weather |
+| 1350 | 450 each | "Continue watching", the title and the buttons come up 26 px, 90 apart |
+| 1500 | 500 | The picture comes in 60 px from the right |
+| 2250 | 250 | The focus ring |
 
-- `cubic-bezier(0.15, 0.7, 0.25, 1)` for all. Only position, size and opacity change.
+- `cubic-bezier(0.15, 0.7, 0.25, 1)` where nothing else is named. Only position, size, clip and opacity change.
 - **Waits** with only the clock, until Home is ready, 6 seconds at most.
 - Any key or click jumps to the end once Home is ready.
 - It plays when tvdash opens on the TV with nothing playing, not when it comes back from another app.
