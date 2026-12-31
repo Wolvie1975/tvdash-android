@@ -3,6 +3,7 @@ package io.github.wolvie1975.tvdash.phone.metro
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -12,8 +13,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -24,8 +27,10 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.util.UnstableApi
 import io.github.wolvie1975.tvdash.bridge.ContinueItem
 import io.github.wolvie1975.tvdash.bridge.PlexSession
+import io.github.wolvie1975.tvdash.data.InfoStore
 import io.github.wolvie1975.tvdash.data.SportsStore
 import io.github.wolvie1975.tvdash.data.TileCounts
+import io.github.wolvie1975.tvdash.data.WeatherIcons
 import io.github.wolvie1975.tvdash.notices.NoticeWatcher
 import io.github.wolvie1975.tvdash.playback.PlaybackService
 import kotlinx.coroutines.delay
@@ -33,6 +38,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private val clockFmt = DateTimeFormatter.ofPattern("h:mm", Locale.US)
 private val dateFmt = DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.US)
@@ -64,6 +70,7 @@ internal fun StartScreen(
     val notices by NoticeWatcher.counts.collectAsStateWithLifecycle()
     val settings by io.github.wolvie1975.tvdash.data.AppSettings.state.collectAsStateWithLifecycle()
     val todaySports by SportsStore.today.collectAsStateWithLifecycle()
+    val weather by InfoStore.weather.collectAsStateWithLifecycle()
     val unpluggedId by PlaybackService.unpluggedPausedItemId.collectAsStateWithLifecycle()
     var clock by remember { mutableStateOf(LocalTime.now().format(clockFmt)) }
     var date by remember { mutableStateOf(LocalDate.now().format(dateFmt)) }
@@ -325,13 +332,33 @@ internal fun StartScreen(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 onClick = onOpenApps
             )
-            MetroTile(
-                title = "information",
-                subtitle = "weather · leaf",
-                background = Metro.TileLight,
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                onClick = onOpenInfo
-            )
+            val w = weather
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                val infoSub = if (w != null) {
+                    "${w.temperature.roundToInt()}° · ${WeatherIcons.shortLabel(w.glyph)}"
+                } else {
+                    "weather · leaf"
+                }
+                MetroTile(
+                    title = "information",
+                    subtitle = infoSub,
+                    subtitleEndPadding = if (w != null) 44.dp else 0.dp,
+                    background = Metro.TileLight,
+                    modifier = Modifier.fillMaxSize(),
+                    onClick = onOpenInfo
+                )
+                if (w != null) {
+                    val icon = WeatherIcons.resolve(w.glyph)
+                    Image(
+                        painter = painterResource(icon.drawableRes),
+                        contentDescription = null,
+                        colorFilter = ColorFilter.tint(Color.White),
+                        modifier = Modifier.align(Alignment.BottomEnd)
+                            .padding(end = 12.dp, bottom = 8.dp)
+                            .size(42.dp)
+                    )
+                }
+            }
         }
 
         // Row: Sports (respecting Settings › Sports › Show games tile) + Settings

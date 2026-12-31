@@ -9,7 +9,7 @@ and [external-display test plan](android-test-app-spec.md).
 [`ui-update/ui-update-build-spec.md`](ui-update/ui-update-build-spec.md), one step of section 3 at a time.
 Starting with **Part C (phone-only updates)**.
 
-- **Step C1 (built, ready to test):**
+- **Step C1 (committed `2bf1518`, verified on Pixel):**
   - Rust bridge (`crates/media/src/plex.rs`, `crates/mobile/src/lib.rs`): added
     `PlexClient::recently_added_count(since_epoch)` (movie `type=1` `totalSize` with
     `X-Plex-Container-Size=0` + show `type=4` paginated distinct `grandparentRatingKey`s,
@@ -24,7 +24,13 @@ Starting with **Part C (phone-only updates)**.
     persisted cached `libraryNewCount` and refreshed at most every 15 min on Start;
     refreshed today's scores on Start with `repeatOnLifecycle(STARTED)` (60 s live / 10 min idle)
     with 5-min live / midnight today expiry after failures.
-  - **Next:** after C1 passes build & Pixel check, commit and move to **C2 (weather icons)**.
+- **Step C2 (built, ready to test):**
+  - Copied all 11 white weather vector drawables into `res/drawable/ic_weather_*.xml`.
+  - Added `data/WeatherIcons.kt` mapping `weather_glyph` ids to drawables and short labels.
+  - Updated `InformationScreen.kt` (72 dp icon under **check now**; 26 dp icon in 40 dp column
+    between 92 dp time/day and temperature on **next hours** and **5 days**) and
+    `StartScreen.kt` (`41° · cloudy` subtitle + 42 dp icon at bottom right on **information**).
+  - **Next:** after C2 passes Pixel check, commit and move to **C3 (widget row & refresh job)**.
 
 **Milestone 14 (final milestone) is built and verified on the Pixel + TV.**
 Added:

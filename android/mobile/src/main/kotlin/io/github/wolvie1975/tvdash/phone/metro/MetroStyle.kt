@@ -178,6 +178,7 @@ internal fun MetroTile(
     count: String? = null,
     contentDescription: String? = null,
     subtitleColor: Color = Color.Unspecified,
+    subtitleEndPadding: Dp = 0.dp,
     background: Color = Metro.Tile,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null
@@ -219,7 +220,13 @@ internal fun MetroTile(
                 modifier = if (!count.isNullOrBlank()) Modifier.padding(end = 56.dp) else Modifier
             )
             if (!subtitle.isNullOrBlank()) {
-                MetroText(subtitle, size = 13, color = resolvedSubtitleColor, maxLines = 1)
+                MetroText(
+                    subtitle,
+                    size = 13,
+                    color = resolvedSubtitleColor,
+                    maxLines = 1,
+                    modifier = if (subtitleEndPadding > 0.dp) Modifier.padding(end = subtitleEndPadding) else Modifier
+                )
             }
         }
     }

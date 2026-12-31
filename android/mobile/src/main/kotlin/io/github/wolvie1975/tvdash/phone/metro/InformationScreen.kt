@@ -1,5 +1,6 @@
 package io.github.wolvie1975.tvdash.phone.metro
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -9,12 +10,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.wolvie1975.tvdash.data.InfoStore
+import io.github.wolvie1975.tvdash.data.WeatherIcons
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -64,12 +68,26 @@ internal fun InformationScreen(onBack: () -> Unit, onExit: () -> Unit) {
                             weight = FontWeight.Light
                         )
                     }
-                    Box(
-                        Modifier.background(Color(0x33000000))
-                            .clickable(role = Role.Button) { scope.launch { InfoStore.refresh() } }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        MetroText(if (busy) "checking…" else "check now", size = 13, weight = FontWeight.SemiBold)
+                        Box(
+                            Modifier.background(Color(0x33000000))
+                                .clickable(role = Role.Button) { scope.launch { InfoStore.refresh() } }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            MetroText(if (busy) "checking…" else "check now", size = 13, weight = FontWeight.SemiBold)
+                        }
+                        if (w != null) {
+                            val icon = WeatherIcons.resolve(w.glyph)
+                            Image(
+                                painter = painterResource(icon.drawableRes),
+                                contentDescription = null,
+                                colorFilter = ColorFilter.tint(Color.White),
+                                modifier = Modifier.size(72.dp)
+                            )
+                        }
                     }
                 }
                 if (w != null) {
@@ -116,12 +134,21 @@ internal fun InformationScreen(onBack: () -> Unit, onExit: () -> Unit) {
                 Spacer(Modifier.height(4.dp))
                 MetroText("next hours", size = 18, weight = FontWeight.Light)
                 w.hourly.take(8).forEach { h ->
+                    val icon = WeatherIcons.resolve(h.glyph)
                     Row(
                         Modifier.fillMaxWidth().background(Metro.Tile).padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        MetroText(h.hourLabel, size = 15)
-                        MetroText("${h.temp.roundToInt()}°", size = 15, weight = FontWeight.SemiBold)
+                        MetroText(h.hourLabel, size = 15, modifier = Modifier.width(92.dp))
+                        Box(Modifier.width(40.dp), contentAlignment = Alignment.CenterStart) {
+                            Image(
+                                painter = painterResource(icon.drawableRes),
+                                contentDescription = icon.shortLabel,
+                                colorFilter = ColorFilter.tint(Color.White),
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                        MetroText("${h.temp.roundToInt()}°", size = 15, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         MetroText("${h.precipPct}% rain", size = 14, color = Metro.Soft)
                     }
                 }
@@ -132,13 +159,21 @@ internal fun InformationScreen(onBack: () -> Unit, onExit: () -> Unit) {
                 Spacer(Modifier.height(4.dp))
                 MetroText("5 days", size = 18, weight = FontWeight.Light)
                 w.daily.take(5).forEach { d ->
+                    val icon = WeatherIcons.resolve(d.glyph)
                     Row(
                         Modifier.fillMaxWidth().background(Metro.TileMid).padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        MetroText(InfoStore.formatDayName(d.dateIso), size = 15, modifier = Modifier.weight(1f))
-                        MetroText("${d.high.roundToInt()}° / ${d.low.roundToInt()}°", size = 15, weight = FontWeight.SemiBold)
-                        Spacer(Modifier.width(12.dp))
+                        MetroText(InfoStore.formatDayName(d.dateIso), size = 15, modifier = Modifier.width(92.dp))
+                        Box(Modifier.width(40.dp), contentAlignment = Alignment.CenterStart) {
+                            Image(
+                                painter = painterResource(icon.drawableRes),
+                                contentDescription = icon.shortLabel,
+                                colorFilter = ColorFilter.tint(Color.White),
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                        MetroText("${d.high.roundToInt()}° / ${d.low.roundToInt()}°", size = 15, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         MetroText("${d.precipPct}%", size = 14, color = Metro.Accent)
                     }
                 }
