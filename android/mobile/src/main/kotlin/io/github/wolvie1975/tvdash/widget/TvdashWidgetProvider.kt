@@ -1,6 +1,8 @@
 package io.github.wolvie1975.tvdash.widget
 
 import android.app.PendingIntent
+import android.app.job.JobInfo
+import android.app.job.JobScheduler
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
@@ -11,19 +13,34 @@ import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
 import androidx.compose.ui.graphics.toArgb
-import java.io.File
 import io.github.wolvie1975.tvdash.R
-import io.github.wolvie1975.tvdash.data.InfoStore
 import io.github.wolvie1975.tvdash.data.StreamingApps
+import io.github.wolvie1975.tvdash.data.TileCounts
+import io.github.wolvie1975.tvdash.data.WeatherIcons
 import io.github.wolvie1975.tvdash.phone.PhoneActivity
+import java.io.File
 
 internal data class WidgetSnapshot(
     val signedIn: Boolean = false,
     val upNextTitle: String = "",
     val upNextMeta: String = "",
-    val infoLine: String = "Weather loading…",
+    // Info tile: Leaf
     val leafCharging: Boolean = false,
-    val gamesLine: String = "games"
+    val leafPct: Int? = null,
+    val leafFetchedAtMs: Long = 0L,
+    // Info tile: Weather
+    val weatherTemp: Int? = null,
+    val weatherLabel: String = "",
+    val weatherGlyph: String? = null,
+    val weatherFetchedAtMs: Long = 0L,
+    // Sports tile
+    val liveGamesCount: Int = 0,
+    val todayGamesCount: Int = 0,
+    val gamesDayIso: String = "",
+    val gamesFetchedAtMs: Long = 0L,
+    // Library tile
+    val libraryNewCount: Int = 0,
+    val libraryFetchedAtMs: Long = 0L
 )
 
 /** Persists last good data so the Home Screen widget is never blank after restart or exit. */
@@ -31,14 +48,27 @@ internal object TvdashWidgetStore {
     private const val PREFS = "tvdash_widget"
 
     fun save(context: Context, snap: WidgetSnapshot) {
-        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        val edit = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putBoolean("signed_in", snap.signedIn)
             .putString("up_next_title", snap.upNextTitle)
             .putString("up_next_meta", snap.upNextMeta)
-            .putString("info_line", snap.infoLine)
             .putBoolean("leaf_charging", snap.leafCharging)
-            .putString("games_line", snap.gamesLine)
-            .apply()
+            .putLong("leaf_fetched_at_ms", snap.leafFetchedAtMs)
+            .putString("weather_label", snap.weatherLabel)
+            .putString("weather_glyph", snap.weatherGlyph)
+            .putLong("weather_fetched_at_ms", snap.weatherFetchedAtMs)
+            .putInt("live_games_count", snap.liveGamesCount)
+            .putInt("today_games_count", snap.todayGamesCount)
+            .putString("games_day_iso", snap.gamesDayIso)
+            .putLong("games_fetched_at_ms", snap.gamesFetchedAtMs)
+            .putInt("library_new_count", snap.libraryNewCount)
+            .putLong("library_fetched_at_ms", snap.libraryFetchedAtMs)
+            // Drop legacy fields when saving the new schema.
+            .remove("info_line")
+            .remove("games_line")
+        if (snap.leafPct != null) edit.putInt("leaf_pct", snap.leafPct) else edit.remove("leaf_pct")
+        if (snap.weatherTemp != null) edit.putInt("weather_temp", snap.weatherTemp) else edit.remove("weather_temp")
+        edit.apply()
         TvdashWidgetProvider.refreshAll(context)
     }
 
@@ -48,16 +78,37 @@ internal object TvdashWidgetStore {
             signedIn = p.getBoolean("signed_in", false),
             upNextTitle = p.getString("up_next_title", "") ?: "",
             upNextMeta = p.getString("up_next_meta", "") ?: "",
-            infoLine = p.getString("info_line", "Weather & Leaf") ?: "Weather & Leaf",
             leafCharging = p.getBoolean("leaf_charging", false),
-            gamesLine = p.getString("games_line", "games") ?: "games"
+            leafPct = if (p.contains("leaf_pct")) p.getInt("leaf_pct", 0) else null,
+            leafFetchedAtMs = p.getLong("leaf_fetched_at_ms", 0L),
+            weatherTemp = if (p.contains("weather_temp")) p.getInt("weather_temp", 0) else null,
+            weatherLabel = p.getString("weather_label", "") ?: "",
+            weatherGlyph = p.getString("weather_glyph", null),
+            weatherFetchedAtMs = p.getLong("weather_fetched_at_ms", 0L),
+            liveGamesCount = p.getInt("live_games_count", 0),
+            todayGamesCount = p.getInt("today_games_count", 0),
+            gamesDayIso = p.getString("games_day_iso", "") ?: "",
+            gamesFetchedAtMs = p.getLong("games_fetched_at_ms", 0L),
+            libraryNewCount = p.getInt("library_new_count", 0),
+            libraryFetchedAtMs = p.getLong("library_fetched_at_ms", 0L)
         )
     }
 }
 
 class TvdashWidgetProvider : AppWidgetProvider() {
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        scheduleRefreshJob(context)
+    }
+
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        ensureRefreshJobScheduled(context)
         ids.forEach { updateOne(context, manager, it) }
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        cancelRefreshJob(context)
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -70,6 +121,33 @@ class TvdashWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
+        const val REFRESH_JOB_ID = 41001
+        private const val REFRESH_PERIOD_MS = 30L * 60L * 1000L
+
+        fun scheduleRefreshJob(context: Context) {
+            val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
+            val info = JobInfo.Builder(
+                REFRESH_JOB_ID,
+                ComponentName(context, WidgetRefreshJobService::class.java)
+            )
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setPeriodic(REFRESH_PERIOD_MS)
+                .build()
+            scheduler.schedule(info)
+        }
+
+        fun ensureRefreshJobScheduled(context: Context) {
+            val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
+            if (scheduler.getPendingJob(REFRESH_JOB_ID) == null) {
+                scheduleRefreshJob(context)
+            }
+        }
+
+        fun cancelRefreshJob(context: Context) {
+            val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
+            scheduler.cancel(REFRESH_JOB_ID)
+        }
+
         fun refreshAll(context: Context) {
             val mgr = AppWidgetManager.getInstance(context)
             val cn = ComponentName(context, TvdashWidgetProvider::class.java)
@@ -89,18 +167,18 @@ class TvdashWidgetProvider : AppWidgetProvider() {
 
         private fun updateOne(context: Context, manager: AppWidgetManager, widgetId: Int) {
             val options = manager.getAppWidgetOptions(widgetId)
+            val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 280)
             val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 160)
             val tall = minHeight >= 250
             val layoutId = if (tall) R.layout.widget_tall else R.layout.widget_wide
 
             val snap = TvdashWidgetStore.load(context)
-            val liveWeather = InfoStore.shortWeatherText()
-            val liveLeaf = InfoStore.shortLeafText()
-            val infoText = when {
-                liveLeaf.isNotBlank() -> liveLeaf
-                liveWeather.isNotBlank() -> liveWeather
-                else -> snap.infoLine
-            }
+            val nowMs = System.currentTimeMillis()
+            val todayIso = TileCounts.todayIso()
+
+            val infoTile = WidgetTileRules.resolveInfo(snap, nowMs, minWidth)
+            val sportsTile = WidgetTileRules.resolveSports(snap, nowMs, todayIso)
+            val libraryTile = WidgetTileRules.resolveLibrary(snap, nowMs)
 
             val views = RemoteViews(context.packageName, layoutId)
             if (!snap.signedIn && snap.upNextTitle.isBlank()) {
@@ -114,7 +192,6 @@ class TvdashWidgetProvider : AppWidgetProvider() {
             if (snap.signedIn && bgFile.isFile) {
                 val bmp = runCatching { BitmapFactory.decodeFile(bgFile.absolutePath) }.getOrNull()
                 if (bmp != null) {
-                    // Crop from the top so faces/heads stay framed instead of ImageView centerCrop.
                     val targetRatio = if (tall) 0.56f else 0.42f
                     val cropH = (bmp.width * targetRatio).toInt().coerceIn(1, bmp.height)
                     val cropped = if (cropH < bmp.height) {
@@ -123,8 +200,21 @@ class TvdashWidgetProvider : AppWidgetProvider() {
                     views.setImageViewBitmap(R.id.widget_bg_image, cropped)
                 }
             }
-            views.setTextViewText(R.id.widget_info, infoText)
-            views.setTextViewText(R.id.widget_games_text, snap.gamesLine.ifBlank { "games" })
+
+            // Info tile
+            bindTile(views, R.id.widget_info_number, R.id.widget_info_label, infoTile)
+            val iconRes = infoTile.iconGlyph?.let(WeatherIcons::drawableOrNull)
+            if (iconRes != null) {
+                views.setViewVisibility(R.id.widget_info_icon, View.VISIBLE)
+                views.setImageViewResource(R.id.widget_info_icon, iconRes)
+            } else {
+                views.setViewVisibility(R.id.widget_info_icon, View.GONE)
+            }
+
+            // Sports & Library tiles
+            bindTile(views, R.id.widget_sports_number, R.id.widget_sports_label, sportsTile)
+            bindTile(views, R.id.widget_library_number, R.id.widget_library_label, libraryTile)
+
             views.setOnClickPendingIntent(R.id.widget_resume, openIntent(context, 1, "start"))
             views.setOnClickPendingIntent(R.id.widget_info_tile, openIntent(context, 2, "info"))
             views.setOnClickPendingIntent(R.id.widget_sports, openIntent(context, 5, "sports"))
@@ -165,6 +255,16 @@ class TvdashWidgetProvider : AppWidgetProvider() {
             }
 
             manager.updateAppWidget(widgetId, views)
+        }
+
+        private fun bindTile(views: RemoteViews, numberId: Int, labelId: Int, tile: WidgetTileContent) {
+            if (!tile.number.isNullOrBlank()) {
+                views.setViewVisibility(numberId, View.VISIBLE)
+                views.setTextViewText(numberId, tile.number)
+            } else {
+                views.setViewVisibility(numberId, View.GONE)
+            }
+            views.setTextViewText(labelId, tile.label)
         }
     }
 }

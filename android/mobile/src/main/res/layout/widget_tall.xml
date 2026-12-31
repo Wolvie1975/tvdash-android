@@ -63,65 +63,125 @@
         android:layout_weight="1"
         android:orientation="horizontal">
 
-        <LinearLayout
+        <FrameLayout
             android:id="@+id/widget_info_tile"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:background="#3D5161"
-            android:gravity="bottom"
-            android:padding="10dp">
+            android:background="#3D5161">
+
+            <ImageView
+                android:id="@+id/widget_info_icon"
+                android:layout_width="30dp"
+                android:layout_height="30dp"
+                android:layout_gravity="top|end"
+                android:layout_marginTop="12dp"
+                android:layout_marginEnd="8dp"
+                android:visibility="gone"
+                android:importantForAccessibility="no"/>
 
             <TextView
-                android:id="@+id/widget_info"
+                android:id="@+id/widget_info_number"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|start"
+                android:layout_marginStart="10dp"
+                android:layout_marginTop="10dp"
+                android:fontFamily="sans-serif"
+                android:maxLines="1"
+                android:textColor="#FFFFFF"
+                android:textSize="34sp"
+                android:visibility="gone"/>
+
+            <TextView
+                android:id="@+id/widget_info_label"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_gravity="bottom|start"
+                android:layout_marginStart="10dp"
+                android:layout_marginEnd="10dp"
+                android:layout_marginBottom="10dp"
                 android:ellipsize="end"
-                android:maxLines="2"
-                android:text="Weather"
+                android:maxLines="1"
+                android:text="weather"
                 android:textColor="#FFFFFF"
-                android:textSize="15sp"
+                android:textSize="13sp"
                 android:textStyle="bold"/>
-        </LinearLayout>
+        </FrameLayout>
 
-        <LinearLayout
+        <FrameLayout
             android:id="@+id/widget_sports"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginStart="6dp"
             android:layout_weight="1"
-            android:background="#B13A30"
-            android:gravity="bottom"
-            android:padding="10dp">
+            android:background="#B13A30">
 
             <TextView
-                android:id="@+id/widget_games_text"
+                android:id="@+id/widget_sports_number"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|start"
+                android:layout_marginStart="10dp"
+                android:layout_marginTop="10dp"
+                android:fontFamily="sans-serif"
+                android:maxLines="1"
+                android:textColor="#FFFFFF"
+                android:textSize="34sp"
+                android:visibility="gone"/>
+
+            <TextView
+                android:id="@+id/widget_sports_label"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="games"
+                android:layout_gravity="bottom|start"
+                android:layout_marginStart="10dp"
+                android:layout_marginEnd="10dp"
+                android:layout_marginBottom="10dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="sports"
                 android:textColor="#FFFFFF"
-                android:textSize="15sp"
+                android:textSize="13sp"
                 android:textStyle="bold"/>
-        </LinearLayout>
+        </FrameLayout>
 
-        <LinearLayout
+        <FrameLayout
             android:id="@+id/widget_library"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginStart="6dp"
             android:layout_weight="1"
-            android:background="#6748C4"
-            android:gravity="bottom"
-            android:padding="10dp">
+            android:background="#6748C4">
 
             <TextView
+                android:id="@+id/widget_library_number"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|start"
+                android:layout_marginStart="10dp"
+                android:layout_marginTop="10dp"
+                android:fontFamily="sans-serif"
+                android:maxLines="1"
+                android:textColor="#FFFFFF"
+                android:textSize="34sp"
+                android:visibility="gone"/>
+
+            <TextView
+                android:id="@+id/widget_library_label"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_gravity="bottom|start"
+                android:layout_marginStart="10dp"
+                android:layout_marginEnd="10dp"
+                android:layout_marginBottom="10dp"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:text="library"
                 android:textColor="#FFFFFF"
-                android:textSize="15sp"
+                android:textSize="13sp"
                 android:textStyle="bold"/>
-        </LinearLayout>
+        </FrameLayout>
     </LinearLayout>
 
     <LinearLayout

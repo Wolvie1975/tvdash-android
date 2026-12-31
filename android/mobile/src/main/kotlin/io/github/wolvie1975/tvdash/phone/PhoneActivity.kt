@@ -198,23 +198,45 @@ class PhoneActivity : ComponentActivity() {
             // Keep the Home Screen widget snapshot warm without overwriting good data during startup/reconnect.
             val weather by InfoStore.weather.collectAsStateWithLifecycle()
             val leaf by InfoStore.leaf.collectAsStateWithLifecycle()
-            val sportsGames by io.github.wolvie1975.tvdash.data.SportsStore.games.collectAsStateWithLifecycle()
+            val todaySports by io.github.wolvie1975.tvdash.data.SportsStore.today.collectAsStateWithLifecycle()
             val appSettings by AppSettings.state.collectAsStateWithLifecycle()
             LaunchedEffect(appSettings.sportsDbUrl) {
                 if (appSettings.sportsDbUrl.isNotBlank()) {
                     io.github.wolvie1975.tvdash.data.SportsStore.refresh(0)
                 }
             }
-            LaunchedEffect(model.serverName, model.titles, weather, leaf, sportsGames) {
+            LaunchedEffect(model.serverName, model.titles, model.libraryNewCount, weather, leaf, todaySports) {
                 val existing = io.github.wolvie1975.tvdash.widget.TvdashWidgetStore.load(this@PhoneActivity)
+                val nowMs = System.currentTimeMillis()
+                val nowEpochSecs = nowMs / 1000L
                 val top = model.titles.firstOrNull()
-                val info = InfoStore.shortLeafText().ifBlank { InfoStore.shortWeatherText() }.ifBlank { existing.infoLine }
-                val liveCount = sportsGames.count(io.github.wolvie1975.tvdash.data.SportsStore::isLive)
-                val gamesLine = when {
-                    liveCount > 0 -> "$liveCount live"
-                    sportsGames.isNotEmpty() -> "${sportsGames.size} today"
-                    else -> existing.gamesLine.ifBlank { "games" }
+                val w = weather
+                val l = leaf
+                val leafPct = l?.takeIf { it.charging }?.let {
+                    io.github.wolvie1975.tvdash.widget.WidgetTileRules.estimateLeafPct(
+                        startPct = it.startPct.toInt(),
+                        targetPct = it.targetPct.toInt(),
+                        totalMinutes = it.minutesLeft,
+                        stopAtEpochSecs = it.stopAtEpochSecs,
+                        nowEpochSecs = nowEpochSecs
+                    )
                 }
+                val baseSnap = existing.copy(
+                    signedIn = existing.signedIn || model.serverName != null,
+                    leafCharging = l?.charging ?: existing.leafCharging,
+                    leafPct = if (l != null) leafPct else existing.leafPct,
+                    leafFetchedAtMs = if (l != null) nowMs else existing.leafFetchedAtMs,
+                    weatherTemp = if (w != null) kotlin.math.round(w.temperature).toInt() else existing.weatherTemp,
+                    weatherLabel = if (w != null) io.github.wolvie1975.tvdash.data.WeatherIcons.shortLabel(w.glyph) else existing.weatherLabel,
+                    weatherGlyph = if (w != null) w.glyph else existing.weatherGlyph,
+                    weatherFetchedAtMs = if (w != null) nowMs else existing.weatherFetchedAtMs,
+                    liveGamesCount = if (todaySports.fetchedAtMs > 0L) todaySports.liveCount else existing.liveGamesCount,
+                    todayGamesCount = if (todaySports.fetchedAtMs > 0L) todaySports.todayCount else existing.todayGamesCount,
+                    gamesDayIso = if (todaySports.fetchedAtMs > 0L) todaySports.fetchedDayIso else existing.gamesDayIso,
+                    gamesFetchedAtMs = if (todaySports.fetchedAtMs > 0L) todaySports.fetchedAtMs else existing.gamesFetchedAtMs,
+                    libraryNewCount = if (model.serverName != null) model.libraryNewCount else existing.libraryNewCount,
+                    libraryFetchedAtMs = if (model.serverName != null) nowMs else existing.libraryFetchedAtMs
+                )
                 if (model.serverName != null && top != null) {
                     val left = top.durationMs?.takeIf { it > 0u }?.let { dur ->
                         val mins = ((dur.toLong() - top.resumeMs.toLong()).coerceAtLeast(0L) / 60_000L)
@@ -222,13 +244,10 @@ class PhoneActivity : ComponentActivity() {
                     } ?: top.subtitle.orEmpty()
                     io.github.wolvie1975.tvdash.widget.TvdashWidgetStore.save(
                         this@PhoneActivity,
-                        io.github.wolvie1975.tvdash.widget.WidgetSnapshot(
+                        baseSnap.copy(
                             signedIn = true,
                             upNextTitle = top.title,
-                            upNextMeta = left,
-                            infoLine = info,
-                            leafCharging = leaf?.charging == true,
-                            gamesLine = gamesLine
+                            upNextMeta = left
                         )
                     )
                     val session = model.plexSession
@@ -247,15 +266,10 @@ class PhoneActivity : ComponentActivity() {
                             io.github.wolvie1975.tvdash.widget.TvdashWidgetProvider.refreshAll(this@PhoneActivity)
                         }
                     }
-                } else if (info != existing.infoLine || (leaf?.charging == true) != existing.leafCharging || gamesLine != existing.gamesLine) {
+                } else if (baseSnap != existing) {
                     io.github.wolvie1975.tvdash.widget.TvdashWidgetStore.save(
                         this@PhoneActivity,
-                        existing.copy(
-                            signedIn = existing.signedIn || model.serverName != null,
-                            infoLine = info,
-                            leafCharging = leaf?.charging == true,
-                            gamesLine = gamesLine
-                        )
+                        baseSnap
                     )
                 }
             }

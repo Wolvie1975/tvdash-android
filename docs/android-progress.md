@@ -24,13 +24,24 @@ Starting with **Part C (phone-only updates)**.
     persisted cached `libraryNewCount` and refreshed at most every 15 min on Start;
     refreshed today's scores on Start with `repeatOnLifecycle(STARTED)` (60 s live / 10 min idle)
     with 5-min live / midnight today expiry after failures.
-- **Step C2 (built, ready to test):**
+- **Step C2 (committed `0138ef5`, verified on Pixel):**
   - Copied all 11 white weather vector drawables into `res/drawable/ic_weather_*.xml`.
   - Added `data/WeatherIcons.kt` mapping `weather_glyph` ids to drawables and short labels.
   - Updated `InformationScreen.kt` (72 dp icon under **check now**; 26 dp icon in 40 dp column
     between 92 dp time/day and temperature on **next hours** and **5 days**) and
     `StartScreen.kt` (`41° · cloudy` subtitle + 42 dp icon at bottom right on **information**).
-  - **Next:** after C2 passes Pixel check, commit and move to **C3 (widget row & refresh job)**.
+- **Step C3 (verified on Pixel):**
+  - Updated `widget_wide.xml` and `widget_tall.xml` row of three using `FrameLayout` +
+    `layout_gravity` (number top left, label bottom left, 30 dp weather icon top right on Info).
+  - Added `widget/WidgetTileRules.kt` with age/expiry rules (45 min live, midnight today, 24 h
+    library, 45 min Leaf, 6 h weather), worked-out Leaf %, and narrow-width icon hiding.
+  - Replaced `WidgetSnapshot`'s legacy `infoLine`/`gamesLine` fields with per-source values and
+    timestamps in `TvdashWidgetProvider.kt`.
+  - Added `widget/WidgetRefreshJobService.kt` (periodic 30 min `JobScheduler`, 20 s timeout,
+    reads accounts from storage without starting `PhoneActivity`/`PlaybackService`), registered
+    in `AndroidManifest.xml`, and scheduled in `onEnabled`/`onUpdate` (cancelled in `onDisabled`).
+  - Wired `PhoneActivity.kt` to save the new snapshot fields.
+- **Part C complete.** **Next:** **Part A1** (test app checks `a`–`f` on the Pixel and Vizio in Desktop mode, plus pausing a streaming app on TV-off).
 
 **Milestone 14 (final milestone) is built and verified on the Pixel + TV.**
 Added:
