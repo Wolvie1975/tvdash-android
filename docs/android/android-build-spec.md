@@ -27,7 +27,7 @@ Written 2026-12-24, monitor part rewritten 2026-12-31, for a coding agent. Branc
 
 | File | What it holds |
 |---|---|
-| [`screens/`](screens/) | TV: `tv-01` to `tv-20`, 1920 × 1080, each dark and as `-light`. Phone: drawn at 390 × 844 dp, saved at 2× |
+| [`screens/`](screens/) | TV: `tv-01` to `tv-22`, 1920 × 1080, each dark and as `-light`. Phone: drawn at 390 × 844 dp, saved at 2× |
 | [`screensavers.html`](screensavers.html) | Both screensavers, moving. The TV's is in the old colors |
 | [`measurements.csv`](measurements.csv) | Position, size, font, color and corner radius of everything on the **phone** screens. **Use it for exact numbers there.** For the TV, the numbers are in sections 4 and 5 |
 | [`../android-test-app-spec.md`](../android-test-app-spec.md) | The test app that comes first |
@@ -573,7 +573,7 @@ Nine pages on the left, 520 wide and 90 high every 102, each with one line on it
 | Page | Rows (default) |
 |---|---|
 | Display | **Light and dark** (By time) · Screensaver (after 10 min), with **Preview** · Dim the screensaver at night, 10 PM to 6 AM (on) · **Colors from the artwork**, for dark (on) · Opening animation (on), with **Preview** · Time format (12-hour) · Text size (Normal) · Picture size (Fit to TV) · Resolution, opens Android's display settings |
-| Accounts | Plex · Nissan Leaf · Leaf alarm rings early (Off, 5, 10, 15 min; Off) · MyNewsFeed scores · Weather: Units (°F), Location. A click on an account: details, sign in or out |
+| Accounts | Plex · Nissan Leaf · Leaf alarm rings early (Off, 5, 10, 15 min; Off) · MyNewsFeed scores · Weather place · Temperature (Fahrenheit). See **Changing an account** below |
 | Apps | A switch per app (on), last used first. Not installed: Install |
 | Sports | Show Sports (on) · a switch per service: YouTube TV, ESPN, Prime Video, Netflix, Apple TV (on), Peacock, Paramount+ (off) |
 | Ticker | **Ticker over Plex** (on) · What it shows: Live scores, News, Kansas City, Sports, Entertainment (on), Your topics, Tech (off) · Headlines from the last 3, 6, 12 or 24 hours (6) · Ticker speed (Normal) · **A live preview** at the top |
@@ -585,6 +585,18 @@ Nine pages on the left, 520 wide and 90 high every 102, each with one line on it
 - **Nothing scrolls:** every page fits on the screen. Apps is in two columns.
 - **Rows:** 83 high every 87, name 26 / 600, help 20, value 24 in `primary`. Switches 88 × 50. The focused row is `box-high`.
 - A click opens, flips a switch, or goes to the next choice. ←→ also changes a choice. Changes apply and save straight away. On Ticker every choice is a button of 60, the ones that are on in `primary`.
+- **Changing an account**, as in v1's Settings › Accounts. All of it works on the monitor, nothing sends Jason to the phone:
+
+  <img src="screens/tv-21-settings-accounts.png" width="480"> <img src="screens/tv-22-settings-accounts-change.png" width="480">
+
+  - Each account is a row of 96: its state in words, one line of detail, and its buttons in view, 60 high. Working: state in green, plain buttons. Needs attention: state in amber, and the button that fixes it in `primary`.
+  - **Plex:** Sign in, **Reconnect** (also while it works), Sign out. Signing in shows the code in the row with "On any device, go to plex.tv/link and enter this code." and Cancel. It finishes by itself. A failure says why, with Try again. Can't reach the server: Retry.
+  - **Nissan Leaf** (web address) and **MyNewsFeed scores** (password): Set up, or **Change** and Remove. **Weather:** Change, with Search and up to four places to pick from.
+  - Change opens the field **under that row**, already focused, with a hint. The Leaf's address is filled in to edit, the password starts empty with **Show**. Enter or Save, Esc or Cancel. One field at a time. Focus goes back to the row's button.
+  - **It's tested before it's saved.** Wrong: the reason is under the field in amber, the typed text stays, and the old value keeps working. Can't be reached, such as away from home: the same, with **Save anyway**. A new value works at once, without a restart. Never say "Connected" for something only saved.
+  - Remove and Sign out ask once: the button turns into **Press again**, for 5 seconds.
+  - A page that can't load because of an account, such as Sports with a rejected password, has a button **Fix in Settings** that opens Accounts with that field open.
+  - **Today's app is not there yet:** Plex can only be signed in on the phone, and the password is saved without a check.
 - **Ticker's preview**, as in v1: the real bar of 5.12, fitted to the page's width and running, with the newest live scores and headlines. Every change shows in it at once. With Ticker over Plex off it's dimmed to 40%. It fetches when the page opens and stops when it closes. Nothing yet: "Nothing to show yet".
 - **The phone (8.8) keeps its own eight pages**, without Ticker, with the same settings and stored values.
 
