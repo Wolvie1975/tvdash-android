@@ -27,7 +27,7 @@ Written 2026-12-24, monitor part rewritten 2026-12-31, for a coding agent. Branc
 
 | File | What it holds |
 |---|---|
-| [`screens/`](screens/) | TV: `tv-01` to `tv-17`, 1920 × 1080, each dark and as `-light`. Phone: drawn at 390 × 844 dp, saved at 2× |
+| [`screens/`](screens/) | TV: `tv-01` to `tv-18`, 1920 × 1080, each dark and as `-light`. Phone: drawn at 390 × 844 dp, saved at 2× |
 | [`screensavers.html`](screensavers.html) | Both screensavers, moving. The TV's is in the old colors |
 | [`measurements.csv`](measurements.csv) | Position, size, font, color and corner radius of everything on the **phone** screens. **Use it for exact numbers there.** For the TV, the numbers are in sections 4 and 5 |
 | [`../android-test-app-spec.md`](../android-test-app-spec.md) | The test app that comes first |
@@ -335,7 +335,7 @@ Home · Apps · Information · Library · Collections · Sports · Settings, spr
 
 - **Place:** top right on every page, Home too, so it never jumps: 1400, 32, 488 × 274, radius 40, an outline of 5 px in `primary`. On it: **Pause**, **Close**, the title and the time left. Close stops it and saves the place.
 - **The page makes room.** Its area is 1196 wide (x 180 to 1376) instead of 1708. The column on the right holds the video, then the clock (circle of 232) and the weather at y 330, the Leaf at 586, 212 high, and the live or next game at 822, 226 high. The status pill goes. Home already has the place, so nothing moves there. **The video never covers anything.**
-- **What gives way:** rows and grids show fewer across (posters 4 instead of 6, letters 5, apps 3, games 3, people 5). Pages in two parts: the left one gets 380 wide and the right one 792. Information leaves out its Leaf and texts panels, because the column shows the Leaf and the dock the counts. A click on the Leaf there turns the alarm on.
+- **What gives way:** rows and grids show fewer across (a letter's posters 4 instead of 6, the Library's groups 2 across instead of 3, letters 5, apps 3, games 3, people 5). Pages in two parts: the left one gets 380 wide and the right one 792. Information leaves out its Leaf and texts panels, because the column shows the Leaf and the dock the counts. A click on the Leaf there turns the alarm on.
 - A click on the video, or **V**, makes it full screen again: 300 ms, `cubic-bezier(0.3, 0.7, 0.2, 1)`.
 - **It's the same player and the same `SurfaceView`**, moved and resized. Never make a second one, and never restart the video. A `SurfaceView` can't be clipped, so draw the round corners over it in `bg`.
 - Playing something else replaces it, and saves the old one's place.
@@ -392,7 +392,7 @@ Eight blocks fit. More than that: leave out the latest ones, never texts or call
 - ← from the first column goes to the dock. → goes back to the item you left. ↑ from the top row goes to the tabs.
 - → from the last column goes to the right column, when it's there.
 - The Home key opens Home from anywhere.
-- Lists only scroll up and down. The mouse wheel turns shelves and rows too.
+- Lists only scroll up and down. The mouse wheel turns rows too.
 - Every movie shows its year. Time is the time **left**.
 
 ---
@@ -467,20 +467,26 @@ Only a launcher: no games, news or suggestions. Games are in Sports, on Home and
 
 ### 5.4 Library and Browse all
 
-<img src="screens/tv-06-library.png" width="480"> <img src="screens/tv-07-browse-all.png" width="480">
+<img src="screens/tv-06-library.png" width="480"> <img src="screens/tv-18-library-movies.png" width="480"> <img src="screens/tv-07-browse-all.png" width="480">
 
 **Library**
 
 - Tabs beside the title: **TV series** · Movies · Browse all.
-- Big picture 1708 × 372: the highlighted title, its facts, **Resume** or Play, and Episodes or Movie page. It changes 250 ms after focus rests on a poster.
-- One shelf of 6 posters, 372 high, with name and time left under them. The wheel or ↓ brings the next shelf, with `1 of 3 shelves` on the right.
-- Movies: Continue watching, Recently added, Recently released. TV series: Continue watching, Start watching (6, numbered), Recently released.
-- A click on a poster opens its page.
+- **TV series and Movies are one screen each, with a fixed set of titles. Nothing scrolls.**
+- Big picture 1708 × 300: the highlighted title at 72, its facts, **Resume** or Play, and Episodes or Movie page. It changes 250 ms after focus rests on a poster.
+- **Three groups beside each other**, 529 wide and 60 apart, headings at y 466, posters from y 524. Six titles each, 3 across and 2 down, 167 × 251, radius 26, 14 apart.
+  - TV series: Continue watching · Start watching (numbered 1 to 6) · Recently released.
+  - Movies: Continue watching · Recently added · Recently released.
+- No names under the posters. The poster has its own, and the big picture names the highlighted one. Without a poster: `box-high` with the title. A started title has a bar at the bottom, 6 high.
+- The seventh title and later aren't here. They're in Browse all.
+- Fewer than six: leave the places empty. An empty group goes, and the others keep their size and move left.
+- ←→ go from group to group, ↑ from the top row goes to Resume. A click on a poster opens its page.
+- With a video in the corner: each group is 2 across, so four titles, and the groups are 76 apart.
 
 **Browse all**
 
 - 7 × 4 tiles, 213 high: All, #, A to Z, each with its number of titles. A letter without titles is at 40% and is skipped.
-- A click opens it in the Library's layout, 6 across, with `1 of 11` on the right and **Back**.
+- A click opens the letter: the big picture of 372, and under it 6 posters across, 372 high, with name and year, `1 of 11` on the right, and **Back**. This one scrolls.
 - **All** is 10 random titles in A to Z order, new on every visit.
 - Typing a letter jumps to it. Here and on Collections that includes G and V, so glance and the video need the mouse on those pages. Ignore "The", "A" and "An" when sorting, as Plex does (`titleSort`).
 
@@ -996,7 +1002,7 @@ These have no picture. Build a plain version in the page's own style, and show i
 | **TV opening** | 6.1 |
 | **TV screensaver in the new look** | 5.11 |
 | TV pages with a video in the corner, other than Home and Library | The rule in 4.4 |
-| **Change what's next** (5.1) | A list like the Library's shelf |
+| **Change what's next** (5.1) | A list like the Library's Continue watching |
 | Eight of the nine Settings pages | Same frame and rows as Display |
 | Collection letters on the phone | Same as 8.3 |
 
