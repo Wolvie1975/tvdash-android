@@ -5,10 +5,12 @@ and [external-display test plan](android-test-app-spec.md).
 
 ## Resume here
 
-**Plan changed on 2026-12-30: the phone is just the engine.** While it's plugged in, everything is on the
-monitor and the phone's screen is black. The built `UnderTvScreen` goes away. The rules are in section 7 of the
-[build spec](android/android-build-spec.md) and the work is milestone 15, **not started**. Only the plan and its
-pictures have changed so far.
+**Plan changed on 2026-12-30, and Jason chose a new look for the monitor.** While the phone is plugged in,
+everything is on the monitor and the phone's own screen is black. On the monitor, tvdash becomes one normal
+Android window in the **Material** look with the dock on the left. The [build spec](android/android-build-spec.md)
+has it: sections 2, 4, 5 and 7, and milestones 15 and 16. **Neither is started.** Milestone 15 begins with six
+tests on the Pixel and the Vizio, because the window approach isn't proven. Everything below describes the app as
+built, with the old Windows look.
 
 **Milestone 14 (final milestone) is built and verified on the Pixel + TV.**
 Added:

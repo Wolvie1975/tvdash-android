@@ -1,32 +1,35 @@
 # tvdash v2 for Android: build spec
 
-Written 2026-12-24, TV part changed 2026-12-27, plugged-in phone changed 2026-12-30, for a coding agent. Branch `development`, folder `android/`.
+Written 2026-12-24, monitor part rewritten 2026-12-30, for a coding agent. Branch `development`, folder `android/`.
 
-**What it is:** one Android app for one phone (Pixel 11, Android 17). Plugged into the TV, everything is on the TV, in a dashboard called **Windows**. The phone only runs it, and its own screen is black. Unplugged, the phone is a full touch app in a **Metro** style.
+**What it is:** one Android app for one phone (Pixel 11, Android 17). Plugged into the TV, everything is on the TV, in a look called **Material**. The phone only runs it, and its own screen is black. Unplugged, the phone is a full touch app in a **Metro** style.
 
-> **Changed 2026-12-30: the phone is just the engine.** While it's plugged in, everything is on the monitor. The small windows on the phone ("phone under the TV") are gone, and so are its settings, its part of the opening and its alarm buttons. Section 7 has the new rules and milestone 15 the work. Unplugged, the phone app is unchanged.
+"TV" and "monitor" mean the same thing in this spec: the screen the phone is plugged into.
+
+> **Changed 2026-12-30:**
+> - **The phone is just the engine.** While it's plugged in, everything is on the monitor. The small windows on the phone are gone (7).
+> - **The TV gets a new look, Material, with the dock on the left** (4, 5). It replaces Windows, with its top bar, previews, All sections and zoom.
+> - **tvdash is one normal Android window on the monitor** instead of a projected layer (2). This rests on tests that haven't been run: milestone 15 starts with them.
+> - A video keeps playing in the corner while you browse (4.4), and a glance panel shows what the phone's screen used to (4.5).
 >
-> "TV" and "monitor" mean the same thing in this spec: the screen the phone is plugged into.
-
-> **Changed 2026-12-27: the TV uses Windows, not Beam.** It's v1's Windows dashboard with changes for Android. Beam and its lens are gone from this spec. Anything you find elsewhere about rays, a lamp or a lens is out of date.
+> The unplugged phone app is unchanged. The app as built still has the Windows look and the projected layer.
 
 **What is ready to build**
 
 | Part | State |
 |---|---|
-| Test app (0.2), phone app, widget, playback, rules for texts, calls and the Leaf alarm | Ready |
-| TV: everything, with the player, the Leaf alarm and the opening | Ready |
-| Phone as the engine (7) | Ready. Replaces the built "phone under the TV" screen: milestone 15 |
+| Test app (0.2), phone app, widget, playback, rules for texts, calls and the Leaf alarm | Ready. Built, except the ringing alarm |
+| One window on the monitor (2) | **Test first**: milestone 15 |
+| TV in the Material look (4, 5) | Ready: milestone 16 |
+| Opening and screensaver in the Material look | Not drawn yet (10). Keep the built ones, with the new colors |
 
 **Files that go with this spec**
 
 | File | What it holds |
 |---|---|
-| [`screens/`](screens/) | 58 pictures. TV: 1920 × 1080. Phone: drawn at 390 × 844 dp, saved at 2× |
-| [`plugging-in.html`](plugging-in.html) | The TV's opening, moving |
-| [`screensavers.html`](screensavers.html) | Both screensavers, moving |
-| [`measurements.csv`](measurements.csv) | Position, size, font, color and corner radius of everything on the **phone** screens, in the units above. **Use it for exact numbers there.** For the TV, the numbers are in sections 4 and 5 |
-| [`windows-build-spec.md`](https://github.com/Wolvie1975/tvdash/blob/development/docs/windows/windows-build-spec.md), in the `tvdash` repo | v1's Windows dashboard, with its code in `crates/app/src/windows/`. Good for checking how something behaves. For Android, this spec wins |
+| [`screens/`](screens/) | TV: `tv-01` to `tv-15`, 1920 × 1080. Phone: drawn at 390 × 844 dp, saved at 2× |
+| [`screensavers.html`](screensavers.html) | Both screensavers, moving. The TV's is in the old colors |
+| [`measurements.csv`](measurements.csv) | Position, size, font, color and corner radius of everything on the **phone** screens. **Use it for exact numbers there.** For the TV, the numbers are in sections 4 and 5 |
 | [`../android-test-app-spec.md`](../android-test-app-spec.md) | The test app that comes first |
 | [`../android-progress.md`](../android-progress.md) | Tools, versions and phone pairing |
 
@@ -49,7 +52,7 @@ Repeat it on a new machine or after changing toolchains. A previous machine's bu
 
 ### 0.2 External-display test app
 
-Don't start this spec until `docs/android-test-results.md` exists. It decides how the TV screen opens (`TvActivity` or `Presentation`), whether it can fill the TV without a title bar, and where the keyboard goes. The screens here don't depend on the answer. Section 2 does.
+Don't start this spec until `docs/android-test-results.md` exists. It records how the TV screen opens (`TvActivity` or `Presentation`), whether it can fill the TV without a title bar, and where the keyboard goes. The screens here don't depend on the answer. Section 2 does.
 
 ### 0.3 Rules
 
@@ -72,7 +75,7 @@ Don't start this spec until `docs/android-test-results.md` exists. It decides ho
 | ABI | `arm64-v8a` only |
 | Tools | As in `docs/android-progress.md`. Set `ndkVersion` |
 | Libraries | Compose (BOM), `activity-compose`, `lifecycle-runtime-compose`, `core-splashscreen`, Media3 `exoplayer`, `session`, `ui-compose`, `glance-appwidget` and `work-runtime-ktx` (widget only). Ask before adding others |
-| Fonts | **Inter** (TV) and **Open Sans** (phone app), bundled in `res/font`. Both use the SIL Open Font License; include the license files |
+| Fonts | **Outfit** (TV) and **Open Sans** (phone app), bundled in `res/font`. Both use the SIL Open Font License; include the license files |
 
 ### 1.1 Layout
 
@@ -81,7 +84,7 @@ android/mobile/src/main/kotlin/io/github/wolvie1975/tvdash/
   playback/   PlaybackService, stream choice, progress reports
   display/    DisplayWatcher, TvState
   data/       repositories over the Rust bridge, settings
-  tv/         TvActivity, windows/ (shared drawing), one file per screen
+  tv/         TvActivity, material/ (shared drawing), one file per screen
   engine/     the phone's black screen while it's plugged in
   phone/      PhoneActivity, metro/ (shared tiles), one file per screen
   widget/     the Home Screen widget
@@ -132,17 +135,27 @@ Pass the app's private folder in for files. Keep tokens and the database passwor
 |---|---|
 | `PlaybackService` | A Media3 `MediaSessionService`. **Owns the only ExoPlayer.** No screen creates or releases a player |
 | `DisplayWatcher` | Watches for the TV and holds one shared `StateFlow<TvState>` |
-| `TvActivity` | The Windows dashboard and player on the TV |
-| `PhoneActivity` | Always on the phone. A **black screen** (7) when the TV is connected, else the **Metro** app. It has to stay open while connected, because it holds the TV's window |
+| `TvActivity` | tvdash on the TV: **one normal activity, full screen**, in Android's desktop. Always there while connected, also behind Netflix |
+| `PhoneActivity` | Always on the phone. A **black screen** (7) when the TV is connected, else the **Metro** app |
 
-Use the external display connection to detect TV availability. Ignore keyboard and mouse pairing. Dual-screen mode may start automatically or when Jason taps **Show on TV** on the phone (7.2) after connecting a monitor. The plugged-in rows below describe the result once dual-screen mode starts. Unplugging still pauses playback and saves the position automatically.
+**Opening it on the TV:**
+
+1. On connecting, tvdash tries to open `TvActivity` on the external display by itself. Android refused this on reconnecting (`BAL_BLOCK`, 2026-12-28), so don't count on it.
+2. Otherwise Jason clicks **tvdash in the TV's taskbar**, where it's pinned. The icon opens the launcher activity, `PhoneActivity`, on that display. When it finds itself on an external display, it starts `TvActivity` there and closes.
+3. `TvActivity` asks for full screen (`requestFullscreenMode`), hides the system bars, and starts `PhoneActivity` on the phone for the black screen.
+
+One task each, `singleTask`, so a second click brings back the same window and never makes another.
+
+**If the tests in milestone 15 fail,** keep the built `TvPresentation` as the window. Sections 4 and 5 stay the same. The differences are in 7.4.
+
+Use the external display connection to detect the TV. Ignore keyboard and mouse pairing. Unplugging always pauses playback and saves the position.
 
 ### 2.2 What happens when
 
 | When | TV | Phone |
 |---|---|---|
-| Plugged in, nothing playing | Opening (6.1), then Home | Black (7) |
-| Plugged in while a video plays on the phone | The same video carries on, without a restart or an opening | Black |
+| Plugged in, nothing playing | tvdash opens by itself or with one click (2.1). Opening (6.1), then Home | Black (7) |
+| Plugged in while a video plays on the phone | The same video carries on once the window is there, without a restart or an opening | Black |
 | Unplugged during a video | – | Video pauses, place saved. Start screen with the paused video as the big tile ([picture](screens/phone-18-start-unplugged.png)) |
 | Unplugged, nothing playing | – | Start screen |
 | **TV turned off**, phone still in the adapter | – | Video pauses, place saved. 30 seconds later **tvdash quits** (2.4) |
@@ -154,20 +167,21 @@ The "unplugged · paused" label goes away once the video is resumed, or after 12
 
 ### 2.3 Keyboard and mouse (TV)
 
-Jason primarily uses the mouse on the TV. Design and test mouse navigation first. Every action must remain accessible with either the mouse alone or the keyboard alone.
+Jason primarily uses the mouse on the TV. Design and test mouse navigation first. Every action must remain accessible with either the mouse alone or the keyboard alone. The one exception is leaving a streaming app, which has the keyboard (7.3).
 
 - **Hover is focus.** Moving the mouse over something selects it. Clicking is the same as Enter.
 - Hide the mouse pointer after 3 seconds without movement.
-- Only one thing has focus. It always shows the focus ring (4.4).
+- Only one thing has focus. It always shows the focus ring (4.6).
 
 | Key | Does |
 |---|---|
 | Arrows | Move. Each screen in section 5 says how |
 | Enter | Open, play or change |
-| Esc or Back | See 4.6 |
+| Esc or Back | See 4.7 |
 | Home | Home |
+| G | Opens and closes the glance panel (4.5) |
 | Space, media play/pause | Play or pause, when a video is loaded |
-| 1 to 7 | The seven sections, in nav order |
+| 1 to 7 | The seven sections, in dock order |
 
 **Use Android's Desktop choice, not Mirror**, when the phone asks how to connect. In Mirror the mouse went to the phone instead of the TV (test results, 2026-12-28).
 
@@ -183,7 +197,7 @@ Jason's TV drops the connection when it's turned off (checked 2026-12-27), so to
 1. Display gone: **pause and save at once**, whatever the reason. The phone shows the Start screen.
 2. Wait 2 seconds for the power to settle, then read it (`BatteryManager.EXTRA_PLUGGED`, not whether the battery is charging, because it may be full).
 3. Still powered: count 30 seconds, with "TV is off · closing" under the clock.
-4. **Stop counting** when the TV comes back, the power goes, the screen is touched, or a video is resumed. If the TV comes back within the 30 seconds, go on where it was: same page, or the same video, paused.
+4. **Stop counting** when the TV comes back, the power goes, the screen is touched, or a video is resumed. If the TV comes back within the 30 seconds, go on where it was, once the window is open again: same page, or the same video, paused.
 5. Otherwise quit.
 
 - **Plugged in without a charger on the adapter:** both cases have no power, so tvdash shows the Start screen and doesn't quit.
@@ -210,14 +224,14 @@ Streaming apps use their own players. tvdash only opens them.
 
 ---
 
-## 4. Windows: shared drawing for the TV
+## 4. Material: shared drawing for the TV
 
-Every section is a window. Zoom out to see all seven, pick one and it grows. It's v1's Windows dashboard, drawn in Compose, for a keyboard and mouse.
+Big rounded shapes, one dock on the left, and colors taken from the artwork. Drawn in Compose, for a mouse first and a keyboard second.
 
 **Design at 1920 × 1080. Send 4K to the TV when it's available, else 1080p.** There is one layout, not a separate one for 4K.
 
 - Every TV size in this spec is a pixel on a 1920 × 1080 screen.
-- **Choosing the output:** look in `Display.getSupportedModes()` for the TV. Use 3840 × 2160 at about 60 Hz (59.94 counts) if it's there, else 1920 × 1080 at about 60 Hz. Don't pick 4K at 30 Hz, because menus and the zoom would stutter. If neither is there, keep Android's current mode.
+- **Choosing the output:** look in `Display.getSupportedModes()` for the TV. Use 3840 × 2160 at about 60 Hz (59.94 counts) if it's there, else 1920 × 1080 at about 60 Hz. Don't pick 4K at 30 Hz, because moving things would stutter. If neither is there, keep Android's current mode.
 - If that mode isn't already in use, set it as the `TvActivity` window's `preferredDisplayModeId`. Android may ignore the request, so log the mode actually in use. If the app can't change it, Jason chooses it in Android's display settings.
 - **Menus:** scale the layout evenly to the window, `min(width / 1920, height / 1080)`: 1× at 1080p, 2× at 4K. Use the window's size in pixels, not Android's density, or everything comes out the wrong size. This also works if Android gives the app a 1080p window on a 4K output.
 - **Video:** give it its own `SurfaceView`, not a `TextureView`, sized to fill the window. Only a `SurfaceView` can show video at the TV's full resolution when the window is smaller. Draw the player's controls over it.
@@ -225,284 +239,288 @@ Every section is a window. Zoom out to see all seven, pick one and it grows. It'
 - Load pictures at the size they are drawn on the TV, so posters are sharp at 4K.
 - Test both 4K and 1080p. The layout must be the same in both.
 
-### 4.1 Colors, type and shape
 
-| Token | Value | Use |
+### 4.1 Colors from the artwork
+
+The screen takes its colors from the title in the page's big picture. Only the **hue** comes from the artwork. The lightness is fixed, so text is always readable whatever the picture.
+
+| Role | Tone (0 black, 100 white) | Dune | Kitchen blue | Forest green | Use |
+|---|---|---|---|---|---|
+| `bg` | 6 | `#1D1011` | `#0C171F` | `#0D1A1C` | Behind everything, and panels over a video |
+| `box` | 14 | `#321F1F` | `#182A35` | `#1D3134` | Dock, cards, rows |
+| `box-high` | 22 | `#4A2F2D` | `#24404F` | `#2B464A` | Second buttons, the open row |
+| `primary` | 80 | `#FFB59D` | `#9FD4F5` | `#A5E6DC` | Main button, open section, chosen tab |
+| `on-primary` | 20 | `#5B1A08` | `#04344B` | `#063732` | Text and icons on `primary` |
+| `text` | 93 | `#FBE9E4` | `#E4F2FA` | `#E8F6F3` | |
+| `sub` | 80, less color | `#DCBFB7` | `#B3CBD8` | `#B9D2D0` | |
+
+- **How:** make the art small (64 px wide) on a background thread, take the hue that covers the most of it and isn't grey, and build the seven roles from it in HCT or OKLCH. Save the result with the title, so it's there at once next time. Art without a clear hue, or no art: Kitchen blue.
+- **When it changes:** 250 ms after focus rests on another title, a 400 ms fade. Pages without artwork (Information, Sports, Settings) keep the colors they were opened with.
+- Off in Settings › Display: always Kitchen blue.
+
+**These never change:**
+
+| Role | Value | Use |
 |---|---|---|
-| `bg` | `#0B1020` | Behind everything |
-| `nav` | `#0F1420` at 94% | Top bar, with a 1 px line under it, white at 12% |
-| `glass` | `#0F1420` at 88% | Panels, 1 px edge, white at 14% |
-| `window` | `#222735` | Settings frame, empty windows |
-| `item` | White at 9% | Cards and rows on glass |
-| `button` | White at 18% | Second buttons |
-| `button-main` | `#F1F3F7`, text `#11151F` | Resume, Play |
-| `text` / `sub` / `muted` | `#F1F3F7` / `#D3D9E4` / `#A0A6B5` | |
-| `focus` | `#5B9DFF` | Focus ring |
-| `good` | `#7EE0B0` | Leaf, ✓ |
-| `next` | `#FBBF24`, text `#1C1505` | "Next" and "Up next" tags, Library tabs |
-| `live` | `#FF5A5F`, text `#FF9A9D` | Live games only |
+| `leaf` | `#16382B`, fill `#285C45`, bright `#8FE0B4` with `#063823` on it, text `#E2FFEE` | Everything about the Leaf |
+| `live` | `#FFB3B0` | The word Live, and Quit |
+| `sun` / `rain` | `#FFD58A` / `#3F6FB5` | Weather |
+| `focus` | `#FFFFFF` | Focus ring |
 
-**Sections**, in nav order: Home `#5B9DFF`, Apps `#A78BFA`, Information `#2DD4BF`, Library `#FBBF24`, Collections `#F472B6`, Sports `#FB7185`, Settings `#A9B6C9`. Used for the nav icon, the line under the open section, and the selected tab on that page.
+**Type and shape**
 
-- **Inter.** Titles 700 with −2.5 px tracking, everything else 400, 500 or 600. Nothing under 18.
-- Panels have radius 18, windows 16, cards and buttons 12.
-- "Glass" is a flat see-through color. **No blur.**
-- A title that doesn't fit gets smaller first, then ends in "…".
-- Compose writes alpha first: 88% of `#0F1420` is `0xE00F1420`.
+- **Outfit**, bundled with its license file, weights 400 to 700. Numbers use tabular figures. Page title 60 / 700, big titles 68 to 112 / 700, headings 26 to 28 / 600, names 23 to 28 / 600, small text 20 to 22. **Nothing under 18.**
+- Radius: big pictures and panels 48, cards 32 to 40, second buttons 20 to 26. **The main button and the selected thing are full pills**, so shape says it as well as color. In a row of posters the selected one is a pill too.
+- No blur, no shadows, no lines between things.
+- A title that doesn't fit gets smaller first, then ends in "…". Movie names may take two lines.
+- Text over a picture always has the dark layer under it: `bg`'s hue at 90% on the text's side, to 0 at 75% of the width.
 
 ### 4.2 Frame of every page
 
 | Part | Place |
 |---|---|
-| Nav | 0, 0, 1920 × 104 |
-| Page area | 120, 142, 1680 × 900. Side margins inside it 24 |
-| Backdrop | Full screen, with a dark layer from the left: 85% at the edge, 55% at 42% of the width, 15% at 78% |
+| Dock | 20, 32, 136 × 1016 |
+| Page title, tabs beside it | x 196, y 32, 84 high |
+| Status pill | Ends at 1888, y 32, 84 high: `41°, cloudy`, `Leaf 82%`, time 38 / 600. A click opens glance (4.5) |
+| Page area | 180, 140, 1708 × 908 |
+| Gaps | 16 to 24 |
 
-Places in section 5 are inside the page area: 0, 0 is its top left corner.
+Home has no page title and no status pill. Its right column has them.
 
-### 4.3 Nav and previews
+Leaf not charging: it leaves the status pill. The charge is known only while it charges (9.1). Unread texts and missed calls: a count in `primary`, left of the weather, only when there are some (9.4).
 
-<img src="screens/tv-17-nav-preview.png" width="720">
+### 4.3 Dock
 
-- **Left:** All sections, which zooms out.
-- **Middle:** the seven sections, 64 high, icon 24, name 21. The open one is 600 with a 4 px line in its color. Sports has a red `2 live` pill while games are live.
-- **Right:** `41° cloudy` over `Leaf 82%`, then the clock, 88 px, with a 7 px ring around it. Track `#3B4557`, the Leaf's charge in `good`.
-- **Leaf not charging:** no Leaf line, and the ring is only the track. The charge is known only while it charges (9.1).
-- **The ring is also where news shows up:** blue for texts and calls (9.4), green for the Leaf's alarm (9.6).
-- Sports switched off in Settings: it's gone from the nav and from All sections.
+Home · Apps · Information · Library · Collections · Sports · Settings, spread evenly over the height. Icon 30, name 18 under it. The open one has its icon on an 84 × 48 pill in `primary`.
 
-**Previews:** when a nav item has focus, its preview drops down under it after 150 ms (180 ms, fade and 14 px down). They can't take focus. Enter opens the section.
+- It's on every page, and gone while a video fills the screen.
+- It has no previews and never collapses. Sports switched off in Settings: gone, and the others spread out.
+- While games are live, Sports has a dot in `live` on its icon.
+- From section to section: the page fades in 200 ms. The dock's pill slides to its new place in 300 ms.
 
-| Section | Shows |
+### 4.4 Video in the corner
+
+<img src="screens/tv-05-library-video.png" width="720">
+
+**Leaving a video doesn't stop it.** Esc from the player, or picking a section, shrinks it to the corner and it keeps playing, with sound.
+
+- **Place:** 1400, 778, 488 × 274, radius 40, an outline of 5 px in `primary`, "Playing" above it. On it: **Pause**, **Close**, the title and the time left. Close stops it and saves the place.
+- **The page makes room.** Its area is 1196 wide (x 180 to 1376) instead of 1708. The column on the right holds the clock, weather, Leaf, the live or next game, and the video, exactly as on Home, and the status pill goes. **The video never covers anything.**
+- **What gives way:** rows and grids show fewer across (posters 4 instead of 6, letters 5, apps 3, games 3, people 5). Pages in two parts: the left one gets 380 wide and the right one 792. Information leaves out its Leaf panel, because the column shows the Leaf: a click there turns the alarm on.
+- A click on the video, or **V**, makes it full screen again: 300 ms, `cubic-bezier(0.3, 0.7, 0.2, 1)`.
+- **It's the same player and the same `SurfaceView`**, moved and resized. Never make a second one, and never restart the video. A `SurfaceView` can't be clipped, so draw the round corners over it in `bg`.
+- Playing something else replaces it, and saves the old one's place.
+- Paused in the corner: it stays, for 30 minutes at most.
+- Opening Netflix or another streaming app **pauses** it. Messages and Autel don't.
+- Space and the media keys work on it from any page.
+
+### 4.5 Glance
+
+<img src="screens/tv-02-watch.png" width="720">
+
+One panel for everything the phone's screen used to show. It opens over a video or a page, on the right, 24 from the edges, 440 wide, `bg`, radius 48.
+
+| From the top | A click |
 |---|---|
-| Home | Continue watching, 5 |
-| Apps | Last used, 5 |
-| Information | Tonight: 9 PM, 11 PM, 1 AM, tomorrow, Leaf |
-| Library | Recently added, 5 |
-| Collections | Started, not finished, 5 |
-| Sports | Live, then next, 4 |
-| Settings | Screensaver, Time format, Quality at home, Texts and calls on the TV |
+| Clock, temperature, what's coming | Opens Information |
+| Playing: `26 min left`, end time, bar | Opens the video full screen |
+| Leaf: charge and `85% by 12:10 AM` | Opens Information |
+| Texts and missed calls: the newest name and the count, **Open** | Opens Messages or Phone (9.4) |
+| The live game, else the next one, and the one after | Opens Sports |
 
-### 4.4 Focus
+- **Opens** when the mouse rests at the right edge for 200 ms, or with **G**. It slides in from the right in 250 ms.
+- **Closes** when the mouse leaves it for 600 ms, with G, or with Esc. It never pauses the video, and takes focus only when opened with G.
+- Leave out what there isn't. The rest keeps its height and moves up.
+- Not over a streaming app.
+- With the corner video showing, that column already says all this, so glance opens only from the edge or G.
 
-- A 4 px ring in `focus`, 3 px away from the item. On All sections: 5 px, white.
+### 4.6 Focus
+
+- A 4 px white ring, 4 px away from the item, in the item's own shape.
 - Give every item a name (`game:<id>`, `ep:<key>`), never a number, so a refresh keeps focus on the same thing.
 
 | Going into | Lands on |
 |---|---|
-| A row of tabs, seasons or decades | The selected one, not the nearest |
+| The dock | The open section |
+| Tabs or seasons | The selected one, not the nearest |
 | The episodes | The one last focused, else the next one |
 | The movies of a collection | The one last focused, else the next one |
-| All sections | The window you came from |
 
-### 4.5 All sections, and the zoom
-
-<img src="screens/tv-16-all-sections.png" width="720">
-
-- Windows of 420 × 225. First row four, x `60 + 460 × i`, y 290. Second row the rest, centered, y 615. Name 26 / 600 and one line of 21 under each.
-- **The zoom:** 600 ms, `cubic-bezier(0.3, 0.7, 0.2, 1)`. Out: the page shrinks to its place while the others appear. In: the window grows to the page area, then the live page takes over in 150 ms.
-- From section to section in the nav: a 200 ms fade. Only All sections zooms.
-- **The other windows are saved pictures**, one per section, 1680 × 900. Take one with a Compose `GraphicsLayer` 500 ms after the page stopped changing, never on the key press itself. Shrink and save it on another thread, in the cache folder. No picture yet: `window` with the section's icon and name.
-- Keep them only in the cache folder. They cover the page area, not the nav, so no name from 9.4 ends up in one.
-
-> **Try the zoom first.** Two pages, one saved picture, on the TV at 4K if it's available, and at 1080p. If it isn't smooth, stop and tell Jason before building the pages.
-
-### 4.6 Back and arrows
+### 4.7 Back and arrows
 
 | On | Esc or Back |
 |---|---|
-| Open preview | Closes it |
+| Glance | Closes it |
+| A video, full screen | Shelf, then controls, then the page it started from, with the video in the corner |
 | Movie, Show, one collection, letter, game | Goes to where you came from |
-| A section | Zooms out |
-| All sections | Opens Home |
+| A section | Home |
+| Home | Nothing |
 
-- ↑ from the top row goes to the nav. ↓ goes back to the item you left.
+- ← from the first column goes to the dock. → goes back to the item you left. ↑ from the top row goes to the tabs.
+- → from the last column goes to the right column, when it's there.
 - The Home key opens Home from anywhere.
 - Lists only scroll up and down. The mouse wheel turns shelves and rows too.
 - Every movie shows its year. Time is the time **left**.
 
 ---
 
-## 5. Windows: the screens
+## 5. Material: the screens
 
-The pictures are v1's. **"For Android"** says what changes.
+Places are on the whole 1920 × 1080 screen. The pictures show each page without a video in the corner, except Home and 4.4.
 
 ### 5.1 Home
 
-<img src="screens/tv-02-home.png" width="720">
+<img src="screens/tv-01-home.png" width="720">
 
-| Part | Spec |
-|---|---|
-| Text | x 24, bottom 306: `Up next · Season 2, Episode 5` 24 / 600, title 128, episode and time left 26, bar 560 × 5 |
-| Buttons | **Resume** · Episodes (Movie page for a movie) · From start. 68 high. From start only for something already started |
-| Right | `Drizzle after 11 PM • Leaf full by 6:10 AM`, 22 |
-| Panel | 262 high: Continue watching 5 · Just added 2 · Last used 4 apps, 2 × 2 |
+| Part | Place | Shows |
+|---|---|---|
+| Big picture | 180, 32, 1196 × 664 | The title to continue: name 112, time left and end time 26, **Resume** · Movie page (Episodes for a show) · From start, 84 high |
+| Next up | y 728, four of 234 × 150 | The rest of Continue watching, then Just added |
+| Apps | 1188, 778, 2 × 3 of 87 × 68 | Last used, with their real logos |
+| Clock | 1400, 32, circle of 232 | Time 72, day and date |
+| Weather | 1656, 32, 232 × 232 | Temperature and what's coming |
+| Leaf | 1400, 288, 488 × 190, a pill filled to the charge | Charge 64, `85% by 12:10 AM` |
+| Game | 1400, 502, 488 × 194 | A live game, changing every 30 seconds with more than one. None: the next one |
+| Corner | 1400, 778, 488 × 274 | The video (4.4). None: the newest title, "Just added" |
 
-- Starts on Resume. Nothing to continue: the newest title with **Play**. Empty library: a button to the Library. No sports on this page.
-- **For Android:** two buttons in the nav, left of the weather, for **unread texts and missed calls** (9.4). Each only when there are some, on every page. ←→ in the nav reaches them. No room: they take the place of the weather text.
+- The page starts on Resume. Focus on something in Next up shows it in the big picture after 250 ms, and the colors follow.
+- Leaf not charging: the weather gets the whole width and shows tonight and tomorrow. Sports off or no games: tomorrow's weather.
+- Nothing to continue: the newest title with **Play**. Empty library: a button to the Library.
 
 ### 5.2 Apps
 
-| App with games | App without games |
-|---|---|
-| <img src="screens/tv-03-apps.png" width="400"> | <img src="screens/tv-28-apps-no-games.png" width="400"> |
+<img src="screens/tv-12-apps.png" width="720">
 
-- **Shelf:** panel at the bottom, 344 high, 6 × 2, last used first. Tiles 260 × 117. More than 12: it scrolls. **Real logos, no names**; give each tile an accessible name. The names in the pictures are stand-ins.
-- **Above it, the highlighted app:** `Last opened 20 min ago` and its name. Behind it a glow in the app's color. It changes 250 ms after focus rests on a tile.
-- **On now:** up to 3 of today's games that this app carries, live ones first, then the next. Which app carries a game comes from the table in 9.3. Title bar with the clock or start time and the channel, teams 30, score. 218 high, `glass`, radius 16.
-  - Enter on a live game opens it the way a Watch button does: the game, else the channel, else the app.
-  - Enter on a later game opens its page in Sports.
-- **No games:** leave the row out, the name moves down to the shelf and grows to 128, and the app's logo shows large behind it, as in the second picture.
-- ↑ from the shelf goes to the games, then to the nav. **The page opens on the last used app's tile**, so Enter still just opens the app.
-- **Opening an app** starts the real Android app on the TV. If it can't open there, stay on the page and say so. The way back is **Back to tvdash**, on the TV (7.3).
-- **Not installed:** a grey tile that says **Install** and opens its store page.
+- **On now:** up to 3 of today's games that Jason's services carry, live ones first, then the next. 236 high. Which app carries a game comes from the table in 9.3. No games: the row goes and the apps move up.
+  - A click on a live game does what a Watch button does. On a later game it opens its page in Sports.
+- **Your apps:** 4 across, 165 high, last used first, in their own colors with **real logos** and accessible names. The names in the picture are stand-ins. More than 12: it scrolls.
+- The page opens on the last used app, so Enter opens it.
+- **Opening an app** starts the real Android app on the TV, full screen, with tvdash behind it. A video in the corner pauses. The way back is in 7.3. If the app can't open there, stay on the page and say so.
+- **Not installed:** a `box` tile that says **Install** and opens its store page.
 - **Choose apps**, the last tile, opens Settings › Apps.
-- The second picture is v1's, so it shows `+ Add site` and two apps Android doesn't have.
 
 ### 5.3 Information
 
-| Leaf charging | Not charging |
-|---|---|
-| <img src="screens/tv-04-information.png" width="400"> | <img src="screens/tv-21-information-not-charging.png" width="400"> |
+<img src="screens/tv-13-information.png" width="720">
 
-- **Headline** of two lines: what the weather does tonight, then the Leaf. Not charging: tonight's low.
-- **Chart** 420 high, y 174 to 594 in the page area: temperature line `#FFD27A`, rain bars `#5B9DFF`, Leaf line `good`, both lines 7 px, a dotted line for now. Under it one box per hour: time, temperature, rain, Leaf.
-- **The Leaf line** rises to the target and then stays flat, with a dot where it gets there. Its height is stretched so a few percent still show.
-- **Strip** along the bottom, 134 high: the next five days.
-- Weather advisory: a line above the headline. Enter opens its full text. No weather: "Weather unavailable".
-
-| | Charging | Not charging |
-|---|---|---|
-| Headline | 54 / 600 | 62 / 600 |
-| Chart | 9 hours, 137 px each | 12 hours, 140 px each |
-| Leaf window | Yes | Gone, and no Leaf line or numbers |
-
-**Leaf window**, x 1264, y 0, 416 × 742, `window`, radius 16. Title bar 52 high in `good` at 20%: "Leaf · charging". Then a 230 px ring with the charge at 66 / 700, `85% by 12:10 AM` at 32 / 700, the time to go, and two buttons, 72 high:
-
-- **Alarm on / Alarm off** (9.6). On: `good` with a filled bell. Off: `button` with an outline. Enter switches it.
-- **Open Autel** opens the Autel Charge app on the TV. Not installed: leave it out.
-
-Target reached, still plugged in: full ring, "85% · done", and no alarm button. **No miles.** There is no "Check the car now", because this app only reads a charge that is running (9.1).
-
-The page starts on the alarm button, or on the current hour when there's no Leaf window. The hours can have focus, but Enter does nothing on them.
+- **Tonight**, 1196 × 600: a headline of 52 with what the weather does, one line of 26, then a chart of 9 hours. Temperature line in `sun`, 8 px, with its number at each hour. Rain bars in `rain`, with the chance under the hour in `#A9C8F5`. No bar at 0%.
+- **Five days**, 284 high, today's in `box-high`.
+- **Leaf**, 1400, 140, 488 × 908 in `leaf`: a ring of 360 with the charge at 92, `85% by 12:10 AM`, the time to go, and two buttons of 92:
+  - **Turn alarm on / Turn alarm off** (9.6). On: a filled bell and "Alarm 12:10 AM" in place of the target time.
+  - **Open Autel**, as a small window (7.3). Not installed: leave it out.
+- **Not charging:** no Leaf panel. The chart gets the whole width and 12 hours.
+- Target reached, still plugged in: full ring, "85% · done", no alarm button. **No miles**, and no "Check the car now", because this app only reads a charge that is running (9.1).
+- Weather advisory: a bar above the headline. A click opens its full text. No weather: "Weather unavailable".
+- The page starts on the alarm button, else on the current hour.
 
 ### 5.4 Library and Browse all
 
-<img src="screens/tv-05-library.png" width="480"> <img src="screens/tv-06-browse-all.png" width="480">
+<img src="screens/tv-06-library.png" width="480"> <img src="screens/tv-07-browse-all.png" width="480">
 
 **Library**
 
-- Text: shelf name, title 108, year, length and time left, bar.
-- Panel 438 high: tabs **Movies** · TV Series, **Browse all** on the right, one shelf of 8 posters, 272 high. ↓ brings the next shelf, with `1 of 3` on the right.
-- Movies: Continue watching, Recently added, Recently released. TV Series: Continue watching, Start watching (6, numbered), Recently released.
-- Behind it the art of the highlighted title, 250 ms after focus rests on it. Enter opens its page.
+- Tabs beside the title: **TV series** · Movies · Browse all.
+- Big picture 1708 × 372: the highlighted title, its facts, **Resume** or Play, and Episodes or Movie page. It changes 250 ms after focus rests on a poster.
+- One shelf of 6 posters, 372 high, with name and time left under them. The wheel or ↓ brings the next shelf, with `1 of 3 shelves` on the right.
+- Movies: Continue watching, Recently added, Recently released. TV series: Continue watching, Start watching (6, numbered), Recently released.
+- A click on a poster opens its page.
 
 **Browse all**
 
-- Panel 900 high: `‹ Library`, Movies, TV Series, then 7 × 4 tiles: All, #, A to Z, each with its number of titles. A letter without titles is dim and is skipped.
-- Enter zooms in (scale 0.6 to 1, 300 ms) to the Library's layout, with rows of 8, `1 of 11` on the right and **‹ Browse all**.
+- 7 × 4 tiles, 213 high: All, #, A to Z, each with its number of titles. A letter without titles is at 40% and is skipped.
+- A click opens it in the Library's layout, 6 across, with `1 of 11` on the right and **Back**.
 - **All** is 10 random titles in A to Z order, new on every visit.
-- **For Android:** typing a letter jumps to it. Ignore "The", "A" and "An" when sorting, as Plex does (`titleSort`).
+- Typing a letter jumps to it. Here and on Collections that includes G and V, so glance and the video need the mouse on those pages. Ignore "The", "A" and "An" when sorting, as Plex does (`titleSort`).
 
 ### 5.5 Movie
 
-<img src="screens/tv-07-movie.png" width="720">
+<img src="screens/tv-08-movie.png" width="720">
 
-- `‹ Back`. Text at bottom 352: title 104, facts, two lines of summary, bar, **Resume** · From start · Trailer · Mark watched.
-- Panel 328 high with tabs: Cast & crew (8 per row) · Trailers & extras (5) · the collection's name. A tab with nothing in it isn't there. Tabs switch as focus moves along them.
-- The collection's tab is one card: its first posters, `Movie 3 of 5` and what's next. Enter opens the collection on this movie.
-- People can be highlighted, but Enter does nothing on them, here and on the Show page.
+- Big picture 1708 × 520: title 104, facts and time left, two lines of summary, bar, **Resume** · From start · Trailer · Mark watched.
+- Tabs at y 688: Cast and crew (8 across) · Trailers and extras (5) · the collection's name. A tab with nothing in it isn't there. Tabs switch as focus moves along them.
+- The collection's tab is one card: its first posters, `Movie 3 of 5` and what's next. A click opens the collection on this movie.
+- People show Plex's photo, else initials. A click on them does nothing, here and on the Show page.
 
 ### 5.6 Show
 
-<img src="screens/tv-08-show.png" width="480"> <img src="screens/tv-19-show-long.png" width="480">
+<img src="screens/tv-09-show.png" width="720">
 
-- Left, 680 wide, bottom 24: title 104, facts, summary, `S2 E5 · Trojan's Horse`, bar, **Resume S2 E5** · From start · Trailer.
-- Right, 930 × 900: tabs Episodes · Cast & crew · Trailers & extras.
-- Seasons 206 wide, 84 high, with `Watched` or `4 of 10 watched`. Episodes 100 high every 112, seven in view: picture 150 × 84, `5 · Trojan's Horse`, time, ✓.
-- Opens with the previous episode on top of the list. A season loads 250 ms after focus lands on it.
-- → from the buttons goes to the next episode, ← from there to its season. After the last episode: `Season 4 ›`.
-- Specials last. It must work for a show with 20 seasons: the season list scrolls.
+- Left, 760 × 908: the show's art, `Season 2, Episode 5`, its name 68, time left, bar, **Resume** · From start · Trailer. The show's name is the page title.
+- Right, 924 wide: a tab for each season, then Cast and crew, Extras. Many seasons: the tabs scroll sideways with the wheel, and a dropdown **All seasons** is at the end. It must work for a show with 20.
+- Episodes 125 high every 139, six in view: its own picture 180 × 101, number and name, length, **Watched** or **Next**. The next one is a pill in `box-high`.
+- Opens with the next episode in view, two from the top. A season loads 250 ms after focus lands on it.
+- After the last episode: the next season's button. Specials last.
 
 ### 5.7 Collections
 
-<img src="screens/tv-09-collections.png" width="480"> <img src="screens/tv-10-collection.png" width="480">
+<img src="screens/tv-10-collections.png" width="480"> <img src="screens/tv-11-collection.png" width="480">
 
 **All**
 
-- Panel 412 high: 6 × 4 buttons, 262 × 72, A to Z. Each has its Plex collection poster, 48 × 72, the name, then `4 of 7`, the number of movies, or ✓. Started ones have a bar along the bottom. More than 24: it scrolls. Typing a letter jumps to it.
-- Above it on the left: name 76, facts, `Next: Prometheus (2012)`.
-- On the right the fan: posters 214 × 321, one every 146 px, each over the one before. ✓ on watched ones, **Next** on the next.
-- More than 7 movies: 6, starting one before the next to watch, then `+19 more`. Movies load 250 ms after focus rests. Until then, show empty cards, not the last collection's.
+- Tabs: **In progress** · A to Z. Cards 3 across, 289 high, three in view downwards. Each has three posters over each other, starting with the next to watch, the name, `4 of 11 watched`, and a bar.
+- Nothing in progress: opens on A to Z. Typing a letter jumps to it.
 
 **One**
 
-- Top left: `‹ Collections`, **Order** (collection, release date, A to Z), **Hide watched**. Both are remembered per collection.
-- Left: the collection and progress, the highlighted movie's title 84, year and state, **Play** (Resume if started) · Movie page.
-- Right, 930 × 900: 5 × 3 posters, 253 high. Opens on the next movie to watch, or on the movie you came from.
-- Decade buttons over them only with release order, more than 8 movies and 2 or more decades.
-- The next movie is the one in progress, else the first unwatched, else the first.
+- Beside the title: **Back**, the order (collection, release date, A to Z), **Hide watched**. Both are remembered per collection.
+- Left, 560 × 908: the highlighted movie, 250 ms after focus, with `Next, 3 of 7 watched`, title 72, year and length, **Play** (Resume if started) · Movie page.
+- Right: posters 4 across, 350 high, with year. **Watched** as a label on the poster, the next one as a pill.
+- Opens on the next movie to watch, or on the movie you came from. The next movie is the one in progress, else the first unwatched, else the first.
+- More than 24 movies, by release date: decade buttons above them.
 
 ### 5.8 Sports
 
-<img src="screens/tv-11-sports.png" width="720">
+<img src="screens/tv-14-sports.png" width="720">
 
-- Top line: Scoreboard · Competitions, the date with ‹ ›. League buttons on the right, A to Z after All.
-- **Large windows**, 300 high: live games, up to 3. No live game: the next 3. Title bar with `● Q3 8:12` and the league, teams with 54 px logos, points per period (only with 1 or 2 large windows), score 46. Along the bottom: place and channel, **Details**, and the **Watch button**.
-- **Watch button** (9.3): `Watch on YouTube TV`, 56 high, `button-main`. It opens the service on the TV. The page opens with the first one focused. With 3 large windows there's no room for the place, so show only the channel.
+- Tabs: **Today** · one per league with games. The date with ‹ › sits after them.
+- **Large cards**, 420 high, 842 wide: live games, up to 2, else the next 2. `Live, Q3 8:12`, league and place, teams 46 with their logos, score 68, **Watch on YouTube TV** (9.3) and **Details**. A third live game is first in the grid below, with its clock in `live`.
 - **A service Jason doesn't have:** no Watch button, only the channel and Details.
-- **Panel** below: the rest in groups, 7 across. It scrolls. Upcoming games are 158 high with a **tag for the service** in its color, grey when Jason doesn't have it. Finished games are 118 high, without a tag.
-- Enter on a card in the panel opens the game's page, which has the same Watch button.
-- ←→ goes through Details and Watch of one window, then on to the next window. ↓ goes to the panel.
+- **Later and finished:** 4 across, 196 high, with the start time and service, or `Final` and the league. It scrolls. A click opens the game's page, which has the same Watch button.
+- The page opens on the first Watch button.
 - The leading score is 700, the other 400. Tied or not started: both 600.
-- Team colors come from the team's logo. No logo: `#22304A`.
+- Team colors come from the team's logo. No logo: `box-high`.
 - One day at a time. Refresh every 60 seconds while a game is live, else every 10 minutes. Focus stays on the same game.
-- Competitions looks the same, with today's games that haven't been played yet ([v1's picture](screens/tv-18-competitions.png), without the watch buttons).
 
 ### 5.9 Player
 
-<img src="screens/tv-12-player.png" width="480"> <img src="screens/tv-13-player-subtitles.png" width="480">
+The picture is in 4.5. A video fills the screen, with no dock.
 
-- Title top left at 80, 40, 52 / 700. Top right the weather, the Leaf and the clock ring, 92 px, 44 from the right and 36 from the top. That's exactly where the ring of 9.4 sits, so a text opens from it. In the middle at the bottom a dock: timeline, then **Back 10, Pause, Forward 30, Subtitles, Audio, Sleep, Episodes, Next**. Movies have no Episodes or Next.
-- Subtitles, Audio, Sleep and Episodes open a shelf above the buttons, in the same dock.
-- Any key or mouse movement shows the dock. It hides after 4 seconds while playing, and stays while paused.
-- Dock hidden: ←→ seek −10 and +30 seconds, Enter or Space pauses. Dock showing: ←→ moves between buttons, ↑ goes to the timeline.
-- Esc: closes the shelf, then the dock, then goes back to the page it started from, saving the place.
-- **Dock:** 1240 wide, 40 from the bottom, padding 26 and 40, `nav`, radius 18. Buttons 70 × 70 in `button`, radius 12, with their name under them, 18. Pause, and the button with focus, are 88 × 88. Pause is `button-main`. Choices in the shelf are 58 high, the chosen one in `button-main`. Timeline 10 high in `#5B9DFF`.
+- **Controls:** a bar at 56 from the left and 48 from the bottom, `bg`, radius 56, 1808 wide, or 1330 while glance is open. Name 36 and episode 22 on the left. Then **Back 10, Pause, Forward 30, Subtitles, Audio, Sleep, Episodes, Next**, 84 high, with the timeline under them, 14 high. Pause is a 150 wide pill in `primary`. Movies have no Episodes or Next. With glance open, Audio and Sleep move into Subtitles' shelf and Next goes, as in the picture.
+- Subtitles, Audio, Sleep and Episodes open a shelf above the buttons, in the same bar. The chosen one is a pill in `primary`.
+- Any key or mouse movement shows the controls. They hide after 4 seconds while playing, and stay while paused.
+- Controls hidden: ←→ seek −10 and +30 seconds, Enter or Space pauses. Showing: ←→ moves between buttons, ↑ goes to the timeline.
+- Esc: 4.7. The end time is in glance and beside the timeline.
 
 ### 5.10 Settings
 
-<img src="screens/tv-14-settings.png" width="720">
+<img src="screens/tv-15-settings.png" width="720">
 
-The same pages as v1's Settings in the Windows look, with Android's own settings. Eight buttons, each opening a page of rows.
+Eight pages on the left, 520 wide, each with one line on its state. The open one shows on the right at once, 1164 wide.
 
-| Page | Rows (default) | Picture |
-|---|---|---|
-| Display | Picture size (Fit to TV) · Resolution, opens Android's display settings · Screensaver (after 10 min) · Preview screensaver · Dim the screensaver at night, 10 PM to 6 AM (on) · Startup animation (on) · Preview startup animation · Time format (12-hour) · Text size (Normal) | [15](screens/tv-15-settings-display.png) |
-| Accounts | Plex · Nissan Leaf · Leaf alarm rings early (Off, 5, 10, 15 min; Off) · MyNewsFeed scores · Weather: Units (°F), Location. Enter on an account: details, sign in or out | [22](screens/tv-22-settings-accounts.png) |
-| Apps | A switch per app (on), last used first. Not installed: Install | [23](screens/tv-23-settings-apps.png) |
-| Sports | Show Sports (on) · a switch per service: YouTube TV, ESPN, Prime Video, Netflix, Apple TV (on), Peacock, Paramount+ (off) | [24](screens/tv-24-settings-sports.png) |
-| Playback | Quality at home (Original) · Quality away from home (1080p) · Skip intros by itself (off) · Play the next episode by itself (on) | [25](screens/tv-25-settings-playback.png) |
-| Texts and calls | On the TV (Name, Count only, Off; Name) · Notification access · Show over other apps, for 7.3, 9.4 and 9.6. The last two open Android's settings | [26](screens/tv-26-settings-texts-and-calls.png) |
-| About | Status of each account · Version · What's new · Save a log | [27](screens/tv-27-settings-about.png) |
-| Quit tvdash | Quits straight away and saves the place (9.5) | |
+| Page | Rows (default) |
+|---|---|
+| Display | Screensaver (after 10 min) · Preview screensaver · Dim the screensaver at night, 10 PM to 6 AM (on) · **Colors from the artwork** (on) · Opening animation (on) · Preview opening · Time format (12-hour) · Text size (Normal) · Picture size (Fit to TV) · Resolution, opens Android's display settings |
+| Accounts | Plex · Nissan Leaf · Leaf alarm rings early (Off, 5, 10, 15 min; Off) · MyNewsFeed scores · Weather: Units (°F), Location. A click on an account: details, sign in or out |
+| Apps | A switch per app (on), last used first. Not installed: Install |
+| Sports | Show Sports (on) · a switch per service: YouTube TV, ESPN, Prime Video, Netflix, Apple TV (on), Peacock, Paramount+ (off) |
+| Playback | **Keep playing in the corner** (on; off pauses instead) · Quality at home (Original) · Quality away from home (1080p) · Skip intros by itself (off) · Play the next episode by itself (on) |
+| Texts and calls | On the TV (Name, Count only, Off; Name) · Notification access · Show over other apps, for 9.4 and 9.6. The last two open Android's settings |
+| About | Status of each account · Version · What's new · Save a log |
+| Quit tvdash | Quits straight away and saves the place (9.5). Text in `live` |
 
-- **Frame:** 120, 142, 1680 × 900, `window`, radius 16. Title bar 52 high, `#A9B6C9` at 20%: a 14 px square, `Settings`, then `· Playback` for the open one. Behind it Home's picture.
-- **Buttons:** 373 × 300, 36 apart, card `#2D3343`, radius 16. Icon 116 × 116, radius 28. Colors in order: `#3568D4` `#27804F` `#B3601C` `#B13A30` `#6748C4` `#1D7577` `#5B6473`, Quit in red `#FF8A95`. The line under each name shows its current state.
-- **Rows:** 88 high, 12 apart, `#2D3343`, radius 12, focused `#3A4257` with the focus ring. Name 23 / 600, help 18, value 21 in `#8FBCFF`. Switches 72 × 42.
-- Enter opens, flips a switch, or goes to the next choice. ←→ also changes a choice. Changes apply and save straight away.
-- **‹ Settings** and Esc go back to the button you came from. Longer pages scroll.
-- **The phone (8.8) keeps its own eight pages.** It has the same settings and stored values, but there Display is split into TV screen and Look.
+- **Rows:** 102 high, name 26 / 600, help 20, value 24 in `primary`. Switches 88 × 50. The focused row is `box-high`.
+- A click opens, flips a switch, or goes to the next choice. ←→ also changes a choice. Changes apply and save straight away. Long pages scroll.
+- **The phone (8.8) keeps its own eight pages**, with the same settings and stored values.
 
 ### 5.11 Screensaver: windows trade places
 
-<img src="screens/tv-30-screensaver.png" width="720">
+<img src="screens/tv-old-screensaver.png" width="720">
 
-Five windows in `window`, radius 16, each with a title bar in its color at 22%, on `#070B16`. **Moving version, sped up:** [`screensavers.html`](screensavers.html).
+**The picture and [`screensavers.html`](screensavers.html) show the old colors.** Jason chose how it moves. Keep that, and draw the five windows as Material shapes: no title bars, `box` with radius 48, the Leaf in `leaf`, on black.
 
 | Window | Size | Side A | Side B | Shows |
 |---|---|---|---|---|
-| Large | 860 × 650 | 90, 200 | 970, 240 | Date in the title bar, clock 330, one line of weather |
+| Large | 860 × 650 | 90, 200 | 970, 240 | Date, clock 330, one line of weather |
 | Small 1 | 400 × 320 | 1010, 190 | 90, 190 | Leaf: charge 110, target time, bar. Not charging: tonight's low |
 | Small 2 | 400 × 320 | 1430, 190 | 510, 190 | Weather: temperature 130, sky |
 | Small 3 | 400 × 320 | 1010, 540 | 90, 540 | A live game, changing every 30 seconds with more than one. None: the next game. None today: tomorrow's weather |
@@ -512,8 +530,9 @@ Five windows in `window`, radius 16, each with a title bar in its color at 22%, 
 - In between, everything drifts by up to 14 px, slowly, to protect the TV. Dim to 60% from 10 PM to 6 AM, unless that's off in Settings › Display.
 - **Starts** after the time set in Settings › Display (10 min; choices 5, 10, 20, 30, Off) without a key or mouse movement, on any page and in a paused video. Never while a video plays or a streaming app is on the TV.
 - **Any key or mouse movement closes it** and does nothing else. You're back where you were. Ignore mouse movement in the first second.
-- **Texts, calls and the Leaf alarm** still open their bar at the top right (9.4, 9.6), and M, S and O still work. They don't close it.
+- **Texts, calls and the Leaf alarm** still open their card at the top right (9.4, 9.6), and its keys still work. They don't close it.
 - The phone stays black.
+- **A video playing in the corner** counts as playing.
 - It's a layer inside `TvActivity`, not Android's own screen saver.
 
 ---
@@ -522,30 +541,21 @@ Five windows in `window`, radius 16, each with a title bar in its color at 22%, 
 
 A moving version of the phone's is on Jason's preview page, "tvdash v2 openings". The TV version there is Beam's, so ignore it. Times are in milliseconds.
 
-### 6.1 TV: ring and windows (3.4 s)
+### 6.1 TV (not drawn yet)
 
-<img src="screens/tv-01-opening.png" width="720">
+The built one, a ring and seven windows flying in, belonged to the Windows look. **Until Jason has seen a new one, build this plain version**, 1.2 seconds, on `bg`:
 
-Plays when the TV is connected with nothing playing. The picture shows it at 0.4, 0.95, 1.3, 1.9, 2.9 and 3.8 seconds. **Moving version:** open [`plugging-in.html`](plugging-in.html) in a browser. Times are in seconds from the moment the TV is ready, places at 1920 × 1080. The phone takes no part and stays black.
+| Start | Length | What |
+|---|---|---|
+| 0 | 500 | The clock's circle grows in the middle, 0 to 232, with the time in it |
+| 300 | 600 | It moves to its place at 1400, 32. The big picture grows out of the same middle into its place |
+| 500 | 400 | The dock slides in from the left |
+| 600 + 60 per card | 300 | The right column and the bottom row fade in, 24 px from below |
 
-| What | From | To | Change |
-|---|---|---|---|
-| Background | 0 | 0.50 | `bg` with a soft glow, fades in |
-| Ring | 0.72 | 1.30 | Comes in at the bottom center, 289 px, and stops at y 154, 211 px. Slows down |
-| Each window | 0.87 + 0.11 × i | 0.68 later | Comes in from the bottom edge and flies to its place in 4.5 |
-| Ring fills | 1.00 | 2.25 | 0 to the Leaf's charge, at an even speed |
-| **Waits here** | | | Until Home is ready, 6 seconds at most |
-| Other six windows | 2.50 | 2.85 | Fade out |
-| Home's window | 2.50 | 3.30 | Grows to the page area, `cubic-bezier(0.45, 0, 0.15, 1)`. The live page takes over from 3.05 |
-| Ring | 2.50 | 3.30 | Flies to the clock at 1844, 52 and becomes it |
-| Nav | 2.60 | 3.20 | Comes down |
-
-- Flying in: `cubic-bezier(0.15, 0.7, 0.25, 1)`.
-- **While waiting:** a 60° part of the ring keeps turning, once every 1.2 s.
-- **Leaf not charging:** the ring fills completely, then empties to the track as it becomes the clock.
-- Windows use the saved pictures from last time (4.5). First start: icon and name.
+- `cubic-bezier(0.15, 0.7, 0.25, 1)` for all. Only position, size and opacity change.
+- **Waits** with only the clock, until Home is ready, 6 seconds at most.
 - Any key or click jumps to the end once Home is ready.
-- Only position, size and opacity change.
+- It plays when tvdash opens on the TV with nothing playing, not when it comes back from another app.
 
 ### 6.2 Phone: tiles flip in (0.9 s)
 
@@ -575,43 +585,46 @@ The phone runs tvdash, plays the video, and makes the connections. **Everything 
 ### 7.1 The phone's screen
 
 - **Black (`#000000`), full screen, at the lowest brightness** (`screenBrightness = 0f` on that window only), with the system bars hidden. No clock, no video information, no Leaf, no texts. The Pixel's screen is OLED, so black pixels are off.
-- **It's black, not switched off.** `PhoneActivity` holds the TV's window (`Presentation`), so if the phone sleeps or locks, tvdash on the TV may stop. Keep the screen on (`FLAG_KEEP_SCREEN_ON`) while connected and only then.
+- **It's black, not switched off.** The phone and the monitor share one screen timeout, and locking the phone is reported to lock the desktop too ([review](https://tech.yahoo.com/phones/articles/android-desktop-mode-almost-made-190010637.html), not checked here). Keep the screen on (`FLAG_KEEP_SCREEN_ON`) while connected and only then.
 - Whichever way it lies: don't turn the screen or lock it sideways.
 - On unplugging, put brightness and system bars back **before** the Start screen shows.
-
-> **Try later:** with the phone's screen really off. On 2026-12-29 the Pixel's screen was off while the monitor stayed on, once with the test app running as a normal window on the TV. So it may be possible, but with `TvActivity` in place of `Presentation`, and Android refused to open that on reconnecting (2026-12-28). Not part of milestone 15.
 
 ### 7.2 A tap on the black screen
 
 A tap does nothing to the TV. It shows two things for 5 seconds, in the middle, at normal brightness: "Running on the TV" and one button, **Show on TV**, which opens tvdash there again. Then black.
 
-**They show by themselves, and stay**, when tvdash couldn't open on the TV within 10 seconds of connecting. Android sometimes refuses until the phone is tapped (test results, 2026-12-28). This is the way out when the TV shows nothing.
+Tapping a button is something Android accepts, so this is the way out when the TV shows nothing. Normally the taskbar's icon on the TV does it (2.1). After 10 seconds without a window on the TV, they show by themselves and stay.
 
-### 7.3 Back to tvdash from a streaming app
+### 7.3 Other apps, and the way back
 
-<img src="screens/tv-31-back-to-tvdash.png" width="720">
+**Untested. Try these first (milestone 15).** tvdash uses Android's desktop instead of building its own.
 
-tvdash's window has to go away while Netflix or another app is on the TV. The way back used to be a button on the phone. Now it's on the TV:
+- **Streaming apps** open full screen on the TV. tvdash stays open behind them, on its page.
+- **Back to tvdash:** move the mouse to the bottom edge, and click tvdash in Android's taskbar. With the keyboard, Android's own app switching keys.
+- When tvdash is in front again, it pauses the streaming app's video if notification access allows it.
+- **Messages, Phone and Autel** open as a small window over tvdash, 720 × 860 on the right (`ActivityOptions.setLaunchBounds` on the TV's display). A video keeps playing. Closing the window is enough to be back.
+- If Android ignores the size and opens one full screen, the way back is the same as from a streaming app.
 
-- A small bar at the top center, **Back to tvdash**: 64 high, 24 from the top, `#0F1420` at 94%, 1 px edge, radius 32, text 22 / 600. It shows for 5 seconds when the app opens, then goes.
-- **To bring it back**, move the mouse to the top edge, in the middle: an invisible strip of 480 × 6 is there. The bar stays while the mouse is on it.
-- A click pauses the app's video, as **Show on TV** does now, and opens tvdash on the page it was on.
-- It never takes focus, so the app keeps the keyboard. With the keyboard alone, use Android's own keys to leave the app.
-- It needs "Display over other apps". The test app's label showed over Netflix, YouTube TV, YouTube and Apple TV (2026-12-29). **A click on it, and the strip, are untested**: try those first. Without the permission, or if it doesn't work, 7.2 is the way back.
+### 7.4 If tvdash has to stay a projected layer
 
-### 7.4 Where everything from the old screen went
+The fallback when milestone 15's tests fail. `PhoneActivity` holds the `Presentation`, as built:
+
+- The layer has to close when another app opens on the TV, so nothing can sit over tvdash. Messages and Autel take the whole TV, and a video pauses.
+- **The way back** is then a small bar at the top center of the TV, **Back to tvdash**, over the other app: 64 high, 24 from the top, `box`, radius 32. It shows for 5 seconds, and again when the mouse touches a strip of 480 × 6 at the top edge. It needs "Display over other apps". The test app's label showed over Netflix, YouTube TV, YouTube and Apple TV (2026-12-29), but a click on it is untested.
+- Everything else in 4 and 5 stays, with the corner video and glance.
+
+### 7.5 Where everything from the old phone screen went
 
 | It was on the phone | Now |
 |---|---|
-| Minutes left, end time | The player's dock (5.9) already shows them |
-| Clock, weather, Leaf | The nav, the player and the screensaver already show them |
-| Play / Pause on a tap | The TV's player only |
-| Texts and calls, 10 seconds | The clock ring's bar on the TV (9.4) |
-| Leaf alarm's Stop, Snooze, Open Autel | The alarm's bar on the TV, now with Snooze (9.6) |
+| Minutes left, end time, clock, weather, Leaf | Glance (4.5) |
+| Play / Pause on a tap | The TV only |
+| Texts and calls, 10 seconds | The card on the TV (9.4) |
+| Leaf alarm's Stop, Snooze, Open Autel | The alarm's card on the TV (9.6) |
 | Connecting to Plex, errors, **Retry** | On the TV, as in 9.7 |
-| Show on TV | Back to tvdash on the TV (7.3), and the tap (7.2) |
+| Show on TV | The taskbar on the TV (7.3), and the tap (7.2) |
 
-### 7.5 What still shows on the phone
+### 7.6 What still shows on the phone
 
 Android puts these there, not tvdash: its Desktop or Mirror question on connecting, permission questions, the lock screen, and a ringing call. First run is there too (10).
 
@@ -770,7 +783,7 @@ A real Android screen saver (`DreamService`), so the phone can show it while it 
 | Widget, wide | "41° cloudy" | [23](screens/phone-23-widget-wide-not-charging.png) |
 | Widget, tall | Temperature, icon, sky now and what's coming | [24](screens/phone-24-widget-tall-not-charging.png) |
 | Phone Information page | "leaf · not charging", no number | |
-| TV Home | The Leaf's line is left out | |
+| TV | Left out of the status pill, glance and the right column (5.1). Information has no Leaf panel | |
 - Episodes: `S3 E10` when short, `Season 3 · Episode 10` when there's room.
 
 ### 9.2 Apps
@@ -799,7 +812,7 @@ Keep this table in one data file, easy to change. Check the channel list with Ja
 
 ### 9.4 Texts and calls
 
-<img src="screens/tv-20-text-arrives.png" width="720">
+<img src="screens/tv-03-text.png" width="720">
 
 tvdash tells you about them and opens the real apps. It never shows a message's text, and has no reading or replying.
 
@@ -812,18 +825,18 @@ tvdash tells you about them and opens the real apps. It never shows a message's 
 
 - It counts what still has a notification. One that's swiped away unread leaves the count. That's expected.
 - Keep only the name, time and count, in memory. **Never save or log message text.** Android hides the text of login codes; the name and count still work.
-- No access given: no tiles, no buttons, no reminders to turn it on, except in Settings › Accounts.
+- No access given: no tiles, no counts, no reminders to turn it on, except in Settings › Texts and calls.
 
-**On the TV, when a text arrives:** the clock ring slides in at the top right, over the show, and opens to the left. The bar is 116 high, 32 from the right and 24 from the top, in `#0F1420` at 94% with a 1 px edge. From the left: a text icon, the name (30 / 700) with "sent a text · 3 unread" under it, **M** Open, and the 92 px ring, full, in `#5B9DFF`. It takes 250 ms to come in and goes after 5 seconds. If the nav is on screen, its own ring turns blue and the bar opens from there.
+**On the TV, when a text arrives:** a card slides in from the right, over the show: 440 wide, 24 from the top and right, `bg`, radius 48. An icon with `3 unread` and the time, "Sam sent a text" at 40 / 600, and **Open**. It takes 250 ms to come in and goes after 5 seconds. With glance open, its texts part changes instead.
 
-- **The ring's color says what it is:** blue for texts and calls, green for the Leaf.
+- **The card's color says what it is:** the page's own for texts and calls, green for the Leaf.
 - It **never takes focus** and never pauses the video. Click it, or press **M**, to open Messages while it shows.
-- Several within 5 seconds share one bar: "Sam and 2 more".
-- **Incoming call:** the same bar with "Alex is calling", for as long as it rings. M opens the Phone app.
-- "Count only" shows "New text · 3 unread", with no name. "Off" shows no bar. The counts in the nav stay.
+- Several within 5 seconds share one card: "Sam and 2 more".
+- **Incoming call:** the same card with "Alex is calling", for as long as it rings. M opens the Phone app.
+- "Count only" shows "New text · 3 unread", with no name. "Off" shows no card. The counts in the status pill and glance stay.
 - **Over Netflix, YouTube TV and other apps**, this needs Android's "Display over other apps". The test app's label worked over Netflix, YouTube TV, YouTube and Apple TV (2026-12-29). Without the permission, nothing shows until you're back in tvdash.
 
-**The buttons and tiles** open the real app, on the TV when connected and on the phone when not. If the app won't open on the TV, say so on the TV.
+**The buttons and tiles** open the real app, on the TV as a small window (7.3) when connected and on the phone when not. If the app won't open on the TV, say so on the TV.
 
 ### 9.5 Exit
 
@@ -847,7 +860,7 @@ The phone's power icon, the TV's Settings › **Quit tvdash** and turning the TV
 
 When the Leaf reaches its target there is **always a quiet notification**, "Leaf reached 85%", with an **Open Autel** button. An **alarm rings only if the bell is on for that charge**.
 
-- The bell is on the Leaf tile in Information on the phone, and a button in the Leaf window on the TV, only while charging. Outline = off, filled = on, with "alarm 12:10 am" in place of the target time.
+- The bell is on the Leaf tile in Information on the phone, and a button in the Leaf panel on the TV, only while charging. Outline = off, filled = on, with "alarm 12:10 am" in place of the target time.
 - **It turns itself off** when the alarm is stopped or the session ends. The next charge starts with it off.
 - Schedule both with `AlarmManager`: `setAlarmClock` for the alarm, so it works in deep sleep and Android shows it as the next alarm. Schedule again after a restart.
 - **The time is an estimate** from the charging speed, `stop_at`. While the bell is on, check the session every 15 minutes and move the alarm if it changed.
@@ -863,13 +876,13 @@ When the Leaf reaches its target there is **always a quiet notification**, "Leaf
 
 **While connected**, the sound comes from the phone and the choices are on the TV. The video keeps playing.
 
-<img src="screens/tv-29-leaf-alarm.png" width="720">
+<img src="screens/tv-04-alarm.png" width="720">
 
-- The clock ring's bar (9.4) in `#7EE0B0`, for as long as it rings: "Leaf reached 85%", **S** Stop, **Z** Snooze, **O** Open Autel. Click or press the key. Nothing takes focus.
-- **Open Autel** opens it on the TV, for the keyboard and mouse. The video pauses. Closing Autel brings back the paused video. If it won't open on the TV, say so there.
-- **Over a streaming app** the bar needs "Display over other apps" (9.4), and only the mouse works on it, because the app has the keyboard.
-- **An alarm must always have a way to stop it.** If the bar can't show on the TV, the phone shows its own ringing screen, as when it isn't connected. It's the one exception to the black screen.
-- Without the alarm, the bar shows for 5 seconds with no sound, with **O** Open Autel.
+- The card of 9.4 in `leaf`, 440 × 474, for as long as it rings: "Leaf reached 85%", **Stop** (S), **Snooze** (Z), **Open Autel** (O). Click or press the key. Nothing takes focus.
+- **Open Autel** opens it as a small window on the TV (7.3). The video keeps playing. If it won't open on the TV, say so there.
+- **Over a streaming app** the card needs "Display over other apps" (9.4), and only the mouse works on it, because the app has the keyboard.
+- **An alarm must always have a way to stop it.** If the card can't show on the TV, the phone shows its own ringing screen, as when it isn't connected. It's the one exception to the black screen.
+- Without the alarm, the card shows for 5 seconds with no sound, with **O** Open Autel.
 
 ### 9.7 When something is missing
 
@@ -877,7 +890,7 @@ When the Leaf reaches its target there is **always a quiet notification**, "Leaf
 |---|---|
 | Plex unreachable | Show what's saved from last time, with "Plex isn't answering" and **Try again**. Apps, Information and Sports keep working |
 | Weather, Leaf or scores fail | Keep the last value with its time ("as of 8:10"). After 6 hours, hide it |
-| No artwork | The section color with the title |
+| No artwork | `box-high` with the title |
 | A list is empty | One plain sentence and one button. No blank pages |
 | Signed out of Plex | Straight to sign-in |
 
@@ -895,16 +908,20 @@ These have no picture. Build a plain version in the page's own style, and show i
 | **Signed out of Plex later, while connected** | On the TV: the code, "Enter this at plex.tv/link", and **New code** |
 | Cast & crew, Extras | A list or grid in the movie page's style |
 | Game details | The score by period, place and channel |
+| **TV opening** | 6.1 |
+| **TV screensaver in the new look** | 5.11 |
+| TV pages with a video in the corner, other than Home and Library | The rule in 4.4 |
+| Seven of the eight Settings pages | Same frame and rows as Display |
 | Collection letters on the phone | Same as 8.3 |
 
 ---
 
 ## 11. Quality
 
-- Smooth: no dropped frames you can see in the zoom or in lists, on the TV at the output it uses (section 4).
+- Smooth: no dropped frames you can see in lists, or when the video moves to the corner and back, on the TV at the output it uses (section 4).
 - Load images at the size shown, on a background thread. Never hold every poster in memory.
 - Compose previews for each screen with sample data, so a design can be checked without a TV.
-- Unit tests for the plain logic: up next, watch button choice, letters and sorting, time text, which movies the fan shows, which games are large, `TvState` changes. For Rust, tests in `crates/mobile`.
+- Unit tests for the plain logic: up next, watch button choice, letters and sorting, time text, the colors from a picture and their contrast, which games are large, `TvState` changes. For Rust, tests in `crates/mobile`.
 - Every button has an accessible name. "Remove animations" is respected.
 
 ---
@@ -920,8 +937,8 @@ Stop after each one. Jason tests a **release** build.
 | 3 | Stream choice and conversion | A list of Jason's difficult files plays, including DTS and picture subtitles |
 | 4 | Metro style, Start, Library, movie, show, season, collections | A film started on v1 resumes on the phone, and the other way round |
 | 5 | Phone player, upright and sideways | Turning the phone never restarts the video |
-| 6 | Windows drawing, nav, the zoom test (4.5), All sections, Home, player | An evening of TV works with keyboard and mouse |
-| 7 | Windows Library, Browse all, Movie, Show, Collections | Every title can be reached with the keyboard alone, and with the mouse alone |
+| 6 | ~~Windows look~~ Built, and replaced by 16: Home, player | An evening of TV works with keyboard and mouse |
+| 7 | ~~Windows look~~ Built, and replaced by 16: Library, Browse all, Movie, Show, Collections | Every title can be reached with the keyboard alone, and with the mouse alone |
 | 8 | ~~Phone under the TV~~ Built, and replaced by 15 | – |
 | 9 | Information on both, Leaf, weather | The Leaf shows while charging, on every TV page. The alarm rings with the phone locked and tvdash closed |
 | 10 | Apps and Sports on both, watch buttons | Each of the five services opens on the TV |
@@ -929,18 +946,39 @@ Stop after each one. Jason tests a **release** build.
 | 12 | Settings on both | A change on one screen shows on the other |
 | 13 | Widget, both screensavers | Resizing switches between wide and tall, and resume starts the right video. The TV's screensaver runs all night without a frozen picture, and the phone's shows while charging with tvdash closed |
 | 14 | Openings, icon, first run, missing states, signed build | A clean install needs no help from a computer |
-| 15 | The phone as the engine (7) | An evening of TV without touching or looking at the phone, including Netflix and back. Then unplug: the phone app is as before |
+| 15 | One window on the TV, the phone as the engine (2, 7), still in the old look | An evening of TV without touching or looking at the phone, including Netflix and back. Then unplug: the phone app is as before |
+| 16 | The Material look (4, 5) | Every page looks like its picture, and every title can be reached with the mouse alone and with the keyboard alone |
 
 ### Milestone 15, in order
 
-1. **Try first:** the bar of 7.3 over Netflix, with a click and the strip at the top edge. Also press the phone's power button while tvdash is on the TV, and write down what the TV does.
-2. Put Plex's connecting, errors, Retry and sign-in code on the TV. **Before step 3**, because today Retry is only on the phone.
-3. Replace `under/UnderTvScreen.kt` with the black screen and its tap (7.1, 7.2). In `PhoneActivity`: lowest brightness, no sideways lock, put both back on unplugging.
-4. Back to tvdash (7.3). Ask for "Display over other apps" from Settings, not on starting.
-5. Settings on both: the page **Texts and calls** in place of Phone under the TV. Move Dim at night to Display, and drop `dimWhilePlaying` and `showLeafCharging`. The screensaver already uses `dimAtNight`, so keep its stored value.
-6. The alarm's bar with Snooze (9.6), when the ringing alarm itself is built. As of 2026-12-30 the app has only its "ring early" setting.
+**1. Test first**, in the test app (`:app`). Jason does each on the Pixel and the Vizio, in Desktop mode, and the results go in `docs/android-test-results.md`:
 
-The TV's opening is already drawn without the phone's part, so it doesn't change.
+| | Test | Good when |
+|---|---|---|
+| a | Open it from the TV's taskbar | It fills the TV, with no title bar or taskbar. The test app was granted full screen on 2026-12-28 |
+| b | Open Netflix, then go back | One click brings back the same page |
+| c | Open Messages during a video | A small window, and the video keeps playing |
+| d | Unplug during a video, plug in again, five times | Paused each time, and the phone shows the same place |
+| e | An evening with the phone's screen black | The TV stays on |
+| f | Move a playing video from full screen to the corner and back | No restart, no black flash |
+
+**If a or d fails,** keep the projected layer (7.4) and go on from step 3. If only c fails, Messages opens full screen. If f fails, stop and tell Jason, because the corner video needs it.
+
+2. `TvActivity` as the window, and the launcher icon's way to it (2.1). Remove `tvHiddenByApp` and closing the layer when an app opens.
+3. Put Plex's connecting, errors, Retry and sign-in code on the TV. **Before step 4**, because today Retry is only on the phone.
+4. Replace `under/UnderTvScreen.kt` with the black screen and its tap (7.1, 7.2). In `PhoneActivity`: lowest brightness, no sideways lock, put both back on unplugging.
+5. Settings on both: **Texts and calls** in place of Phone under the TV. Move Dim at night to Display, and drop `dimWhilePlaying` and `showLeafCharging`. The screensaver already uses `dimAtNight`, so keep its stored value.
+
+### Milestone 16, in order
+
+Stop after each, so Jason can see it on the TV. The old look stays until step 6, behind a switch in Settings › About, so there's always a working TV.
+
+1. Colors from the artwork, type, shapes, focus ring, dock, frame (4.1 to 4.3, 4.6), and **Home**.
+2. Player, the corner video and glance (4.4, 4.5, 5.9). Today, going to another section calls `PlaybackService.stopPlayback()`: that has to go.
+3. Library, Browse all, Movie, Show, Collections.
+4. Apps, Information, Sports, Settings.
+5. The cards for texts and calls, and the Leaf alarm once the ringing alarm itself is built (9.6). As of 2026-12-30 the app has only its "ring early" setting.
+6. Opening and screensaver, after Jason has seen them drawn. Then remove `tv/windows/`, the switch and Inter.
 
 ### Milestone 1 build and test
 
@@ -971,19 +1009,18 @@ connection. The release is signed with the local debug key for phone testing.
 
 | Picture | Difference |
 |---|---|
-| All | Titles, artwork, scores, colors behind teams and the Leaf's numbers are samples |
-| Phone and TV Apps | ESPN is missing. It belongs there |
-| TV pages from v1 | They show v1's data and some apps Android doesn't have. Only Home shows the texts and calls buttons |
-| Browse all | The letter tiles show a title. The app shows the number of titles |
-| Movie | **Mark watched** is missing |
-| TV Settings › Display | **Dim the screensaver at night** is missing |
-| TV Settings, and its Accounts page | Texts are still named under Accounts. They have their own page now |
-| Phone pages | Drawn at 3:02 PM; the TV mostly at 8:42 PM |
+| All | Titles, scores and the Leaf's numbers are samples. **The TV's artwork is drawn by hand as a stand-in** for Plex's posters and art |
+| TV Home and Apps | App names stand in for the real logos |
+| TV Show | Every episode has the same picture. The app uses each one's own |
+| TV player | Shown with glance open. Closed, the bar is 1808 wide and has all eight buttons |
+| TV Settings › Display | Only the first seven rows are in view |
+| Phone Apps | ESPN is missing. It belongs there |
+| Phone pages | Drawn at 3:02 PM; the TV at 8:42 PM |
 
 ## 14. Confirmed, and assumed
 
-**Chosen by Jason:** Windows for the TV, the clock ring for texts and calls, the ring and windows flying in, **everything on the monitor with the phone as just the engine (2026-12-30)**, the watch buttons in Sports, the Leaf window in Information, the games above the shelf in Apps, Settings like v1's, both screensavers, the phone screens and their opening, how the player works, what happens on plugging in and unplugging, quitting when the TV is turned off, the list of sports services, the options and defaults in Settings, having no search, texts and calls as in 9.4 (the clock ring on the TV, the tiles on the phone), the power icon on every phone page, the widget in its wide and tall sizes, weather in the Leaf's place when it isn't charging, and a Leaf alarm when it reaches its target.
+**Chosen by Jason:** everything on the monitor with the phone as just the engine, one screen made for Android, and **the Material look with the dock on the left (all 2026-12-30)**. From before: the watch buttons in Sports, the Leaf's own panel in Information, the games above the apps, how both screensavers move, the phone screens and their opening, what happens on plugging in and unplugging, quitting when the TV is turned off, the list of sports services, the options and defaults in Settings, having no search, texts and calls as in 9.4, the power icon on every phone page, the widget in its wide and tall sizes, weather in the Leaf's place when it isn't charging, and a Leaf alarm when it reaches its target.
 
-**Assumed, and easy to change:** the 30 seconds before quitting when the TV is off, exit without asking, how often the widget refreshes, the Leaf alarm being off until turned on for a charge, its snooze and early choices, the keys in section 5, the refresh and hide times, the grey games tile, unread counts in the nav on every page, jumping to a letter by typing, and for texts and calls: the M key, the times, incoming calls, and the setting with its three choices.
+**Not confirmed by Jason, and they matter:** one click after plugging in when Android won't let tvdash open by itself (2.1), and a video that keeps playing in the corner (4.4).
 
-**Assumed for the phone as the engine:** its screen is black and not off, the tap with Show on TV, Back to tvdash and its place, Z for Snooze, and the Texts and calls page in Settings.
+**Assumed, and easy to change:** the details of every Material page beyond Home and the player, glance and its G key, V for the corner video, the black phone screen and its tap, Z for Snooze, the Texts and calls page, no previews and no All sections, the 30 seconds before quitting when the TV is off, exit without asking, how often the widget refreshes, the Leaf alarm being off until turned on for a charge, its snooze and early choices, the refresh and hide times, the grey games tile, jumping to a letter by typing, and for texts and calls: the M key, the times, incoming calls, and the setting with its three choices.
