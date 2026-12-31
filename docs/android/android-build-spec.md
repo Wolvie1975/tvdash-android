@@ -436,13 +436,14 @@ Places are on the whole 1920 × 1080 screen. The pictures are the dark ones. Eac
 
 <img src="screens/tv-12-apps.png" width="720">
 
-- **On now:** up to 3 of today's games that Jason's services carry, live ones first, then the next. 236 high. Which app carries a game comes from the table in 9.3. No games: the row goes and the apps move up.
-  - A click on a live game does what a Watch button does. On a later game it opens its page in Sports.
-- **Your apps:** 4 across, 165 high, last used first, in their own colors with **real logos** and accessible names. The names in the picture are stand-ins. More than 12: it scrolls.
+Only a launcher: no games, news or suggestions. Games are in Sports, on Home and in glance.
+
+- **The apps** of 9.2 and YouTube Music, 4 across and 3 down, each 412 × 289, radius 48, 20 apart, last used first. More than 12: it scrolls.
+- **Real logos** from `assets/logos`, centered, on the app's own color from `StreamingApps.kt`. A near-black color becomes `#2A2A2D`, so the tile shows on the dark page. A logo that is only a symbol (Netflix, YouTube, Fandango at Home, YouTube Music) has its name under it, 25 / 600. All have accessible names.
 - The page opens on the last used app, so Enter opens it.
 - **Opening an app** starts the real Android app on the TV, full screen, with tvdash behind it. A video in the corner pauses. The way back is in 7.3. If the app can't open there, stay on the page and say so.
 - **Not installed:** a `box` tile that says **Install** and opens its store page.
-- **Choose apps**, the last tile, opens Settings › Apps.
+- **Choose apps**, a button beside the title, opens Settings › Apps.
 
 ### 5.3 Information
 
@@ -868,7 +869,7 @@ A real Android screen saver (`DreamService`), so the phone can show it while it 
 
 YouTube TV, Netflix, YouTube, ESPN, Apple TV, Disney+, Hulu, Prime Video, Crunchyroll, Tubi, Fandango at Home. Use the package names confirmed by the test app.
 
-Logos are in `assets/logos` and colors in [`brand.rs`](https://github.com/Wolvie1975/tvdash/blob/development/crates/app/src/brand.rs) in the `tvdash` repo. **ESPN needs a logo.** Near-black tiles are lightened so they show on black.
+Logos are in `assets/logos` and colors in [`brand.rs`](https://github.com/Wolvie1975/tvdash/blob/development/crates/app/src/brand.rs) in the `tvdash` repo. Near-black tiles are lightened so they show on black.
 
 ### 9.3 Watch buttons
 
@@ -1089,7 +1090,7 @@ connection. The release is signed with the local debug key for phone testing.
 | Picture | Difference |
 |---|---|
 | All | Titles, scores and the Leaf's numbers are samples. **The light ones are the same evening moved to 2:42 PM.** **The TV's artwork is drawn by hand as a stand-in** for Plex's posters and art |
-| TV Home and Apps | App names stand in for the real logos |
+| TV Home | App names stand in for the real logos |
 | TV Show | Every episode has the same picture. The app uses each one's own |
 | TV player | Drawn with a video, so the light one differs only in its panels. Shown with glance open. Closed, it's `tv-16` |
 | TV ticker | Letters stand in for the team logos, and the headlines are made up |
@@ -1099,7 +1100,7 @@ connection. The release is signed with the local debug key for phone testing.
 
 ## 14. Confirmed, and assumed
 
-**Chosen by Jason:** everything on the monitor with the phone as just the engine, one screen made for Android, and **the Material dock on the left with the evening's timeline beside it, the counts of texts and missed calls in view, and light and dark by the time of day (2026-12-30 and 31)**. **v1's ticker over Plex, and over streaming apps later if a test passes, off by default (2026-12-31).** From before: the watch buttons in Sports, the Leaf's own panel in Information, the games above the apps, how both screensavers move, the phone screens and their opening, what happens on plugging in and unplugging, quitting when the TV is turned off, the list of sports services, the options and defaults in Settings, having no search, texts and calls as in 9.4, the power icon on every phone page, the widget in its wide and tall sizes, weather in the Leaf's place when it isn't charging, and a Leaf alarm when it reaches its target.
+**Chosen by Jason:** everything on the monitor with the phone as just the engine, one screen made for Android, and **the Material dock on the left with the evening's timeline beside it, the counts of texts and missed calls in view, and light and dark by the time of day (2026-12-30 and 31)**. **v1's ticker over Plex, and over streaming apps later if a test passes, off by default (2026-12-31).** From before: the watch buttons in Sports, the Leaf's own panel in Information, the TV's Apps page as only a launcher (2026-12-31), how both screensavers move, the phone screens and their opening, what happens on plugging in and unplugging, quitting when the TV is turned off, the list of sports services, the options and defaults in Settings, having no search, texts and calls as in 9.4, the power icon on every phone page, the widget in its wide and tall sizes, weather in the Leaf's place when it isn't charging, and a Leaf alarm when it reaches its target.
 
 **Not confirmed by Jason, and they matter:** one click after plugging in when Android won't let tvdash open by itself (2.1), and a video that keeps playing in the corner (4.4).
 
