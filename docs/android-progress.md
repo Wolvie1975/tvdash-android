@@ -1,9 +1,14 @@
 # Android development progress
 
-Updated 2026-12-29. The project moved out of the `tvdash` repo on 2026-12-27. Earlier commits named below are in that repo. See the [build spec](android/android-build-spec.md)
+Updated 2026-12-30. The project moved out of the `tvdash` repo on 2026-12-27. Earlier commits named below are in that repo. See the [build spec](android/android-build-spec.md)
 and [external-display test plan](android-test-app-spec.md).
 
 ## Resume here
+
+**Plan changed on 2026-12-30: the phone is just the engine.** While it's plugged in, everything is on the
+monitor and the phone's screen is black. The built `UnderTvScreen` goes away. The rules are in section 7 of the
+[build spec](android/android-build-spec.md) and the work is milestone 15, **not started**. Only the plan and its
+pictures have changed so far.
 
 **Milestone 14 (final milestone) is built and verified on the Pixel + TV.**
 Added:
