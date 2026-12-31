@@ -10,7 +10,9 @@ For the coding agent. Written 2026-12-31. Branch `Feature/ui-update`, from `deve
 
 "TV" and "monitor" mean the same thing here. "v1" means the desktop app in the separate `tvdash` repo.
 
-**What you're not building:** the unplugged phone app (Metro), its widget, its screen saver and its opening. They stay as they are, except the Settings change in step A5.
+**And three small changes to the unplugged phone app (Metro):** counts on the Start screen, weather icons, and the same counts on the widget (11). They don't depend on the monitor work.
+
+**What you're not building:** anything else in the phone app, its screen saver or its opening. They stay as they are, except the Settings change in step A5.
 
 ---
 
@@ -20,14 +22,16 @@ For the coding agent. Written 2026-12-31. Branch `Feature/ui-update`, from `deve
 
 | File | What it holds |
 |---|---|
-| `ui-update-build-spec.md` | This. **Complete for the monitor**: you don't need the older spec to build it |
+| `ui-update-build-spec.md` | This. **Complete for the monitor and for the phone changes in 11**: you don't need the older spec to build them |
 | [`screens/`](screens/) | A picture of every page, 1920 × 1080. The plain name is dark, `-light` is the same page by day |
 | [`drawings/`](drawings/) | The HTML the pictures were made from, one file per page. **Read them for any size, place or color the text doesn't give.** 1 CSS px is 1 design px. They're drawings, not code to port |
+| `phone-…` in `screens/`, and `drawings/phone.html` | The phone changes (11), 390 wide. There is no light version: Metro is always black |
+| [`icons/`](icons/) | The weather icons (11.3), as Android drawables and as SVG |
 | [`motion/`](motion/) | The opening and the screensaver as video |
 
 **When they disagree: this text, then the pictures, then the drawings.** Section 10 lists the known differences. Titles, posters, scores and numbers in the pictures are samples.
 
-[`../android/android-build-spec.md`](../android/android-build-spec.md) is the first version's spec. For the monitor, this one replaces its sections 2, 4, 5, 6.1, 7, 9.3, 9.4, 9.6 and 10. Its sections on playback (3), the Rust bridge (1.2) and the phone app (6.2, 8) still hold.
+[`../android/android-build-spec.md`](../android/android-build-spec.md) is the first version's spec. For the monitor, this one replaces its sections 2, 4, 5, 6.1, 7, 9.3, 9.4, 9.6 and 10. Its sections on playback (3), the Rust bridge (1.2) and the phone app (6.2, 8) still hold, except where section 11 here changes 8.2 and 8.9.
 
 ### 1.2 Rules
 
@@ -69,6 +73,8 @@ Paths are under `android/mobile/src/main/kotlin/io/github/wolvie1975/tvdash/`.
 | Ticker (5.12) | `crates/events/src/ticker.rs`: `fetch_scores`, `fetch_headlines`, `fetch_preview`, `sort_sections` | Exports, taking the password as `fetch_scoreboard_games` does |
 | Testing an account before saving it (5.10) | `fetch_leaf_charge`, `fetch_scoreboard_games` | Errors that tell "wrong password" from "can't be reached" |
 | Plex sign-in on the TV | `create_link_code`, `check_link_code`, `connect_plex` | Nothing. Use them from `TvActivity` |
+| Library count on the phone (11.1) | The `type` and `addedAt>=` filters, as in `added_since` and `recently_added_watched_episodes` in `crates/media/src/plex.rs` | `recently_added_count(since_epoch)`, one number |
+| Weather icons (11.3) | `weather_glyph(code, is_day)` in `crates/widgets/src/weather.rs` | `glyph` on `WeatherInfo`, `HourForecast` and `DayForecast` |
 | Letters, random picks | `letter_counts`, `browse_letter`, `random_movies`, `random_shows` | Nothing. Ask for 27 picks |
 
 ---
@@ -195,6 +201,16 @@ Done when every page looks like its picture, and every title can be reached with
 | B4c | **Ticker over Plex**, with its settings page and preview. Then the test over streaming apps, not the feature itself | 5.12 |
 | B5 | The cards for texts and calls, and for the Leaf alarm once the ringing alarm is built. As of 2026-12-30 the app has only its "ring early" setting | 9.4, 9.6 |
 | B6 | **Opening and screensaver.** Then remove `tv/windows/`, the switch and Inter | 6, 5.11 |
+
+### Part C: the phone app
+
+Separate from A and B, and needs no monitor. **It can be built first.** Done when Start, Information and both widget sizes look like their pictures on the Pixel, and the widget's numbers change without opening tvdash.
+
+| Step | Build | Sections |
+|---|---|---|
+| C1 | The two bridge additions, then the counts on Start's **library** and **sports** tiles | 1.4, 11.1, 11.2 |
+| C2 | **Weather icons** on Information and on Start's information tile | 11.3, 11.4 |
+| C3 | **The widget**: the new row of three, and its own refresh | 11.5, 11.6 |
 
 ### Building and installing
 
@@ -894,6 +910,7 @@ Keep the last good lists and posters on the phone, so the TV and the phone app o
 | `tv-14-sports` | Letters stand in for the team logos, and the date with its arrows is left out |
 | `tv-17-ticker`, `tv-20-settings-ticker` | Letters stand in for the team logos, and the headlines are made up |
 | `tv-23-settings-server` | Libraries and numbers are made up |
+| `phone-…` | The wallpaper, round icons and status bar are only there for scale. `phone-02` leaves out the weather advisory, which stays at the top when there is one |
 
 ### 10.2 Chosen by Jason
 
@@ -905,7 +922,129 @@ Keep the last good lists and posters on the phone, so the TV and the phone app o
 - **Accounts must be easy to change on the monitor.** It went wrong before and had to be fixed.
 - v1's Server page, v1's ticker over Plex, and over streaming apps later if a test passes, off by default.
 - Never show the text of a message.
+- **On the phone (2026-12-31):** a live game count and a count of recently added titles on Start, the same on the widget, and flat weather icons in the Metro look, as drawn in 11.
 
 ### 10.3 Assumed, so easy to change
 
-One click after plugging in when Android won't let tvdash open by itself (2.1). A video that keeps playing in the corner (4.4). Sunrise and sunset as the times. Glance and its G key, V for the corner video, M, S, Z and O on the cards. The player's buttons and their order. The black phone screen and its tap. The 30 seconds before quitting when the TV is off. The times things take to show, hide and refresh.
+One click after plugging in when Android won't let tvdash open by itself (2.1). A video that keeps playing in the corner (4.4). Sunrise and sunset as the times. Glance and its G key, V for the corner video, M, S, Z and O on the cards. The player's buttons and their order. The black phone screen and its tap. The 30 seconds before quitting when the TV is off. The times things take to show, hide and refresh. On the phone: 7 days as "recently added", a show counted once, and weather on Start's information tile.
+
+---
+
+## 11. The phone app: counts and weather icons
+
+The phone **unplugged**. The look stays Metro (`phone/metro/MetroStyle.kt`), and every tile keeps its place, size, color and tap. 1 px in the pictures' drawing is 1 dp.
+
+### 11.1 Start screen: the counts
+
+| Start | What the tiles say |
+|---|---|
+| <img src="screens/phone-01-start.png" width="260"> | <img src="screens/phone-05-start-tiles.png" width="260"> |
+
+The count is a big number in the tile's **top right corner**: 44 sp, light, white, 14 from the right, its box starting 4 from the top. Title and subtitle stay where they are. Add it to `MetroTile` as an optional `count: String?`.
+
+| Tile | When | Number | Subtitle |
+|---|---|---|---|
+| **sports** | Games are live | How many | `live now` |
+| | None live, but games today | How many today | `games today` |
+| | No games, no scores account, or nothing fresh (11.2) | None | `scores · watch`, as today |
+| **library** | Something was added in the last 7 days | How many | `new this week` |
+| | Nothing new, or not known yet | None | The server's name, as today |
+
+- One game is `1` / `game today`. Over 99 is `99+`.
+- **Never show 0.** With nothing to count, the tile looks as it does today.
+- For TalkBack the tile is one sentence: "Sports, 2 live now".
+- **Live** is the rule already in `PhoneActivity.kt`: `status == "live" || groupIsLive`. Put it in one place for Start, the scoreboard and the widget.
+- **New** is movies added in the last 7 days, plus shows with at least one episode added in the last 7 days. **A show counts once**, even for a whole season. Count all movie and show libraries; leave out music and photos.
+  - Movies: `type=1`, `addedAt>=`, and the response's total size. Don't fetch the items.
+  - Shows: `type=4`, `addedAt>=`, and the number of different `grandparentRatingKey`s. Read every page of the answer.
+  - Watched or not makes no difference. Nothing marks them as seen; they leave the count after 7 days.
+
+### 11.2 Keeping Start's counts fresh
+
+- **Scores:** today they're read when the app opens and when the Sports page opens, so a count on Start would go stale. While Start is on screen, refresh every 60 seconds with a live game and every 10 minutes without, as the TV's Sports page does. Stop when Start isn't showing (`repeatOnLifecycle(STARTED)`).
+- **Today only:** `SportsStore.games` holds whatever day was asked for last, and the TV's Sports page can ask for another day. Keep today's games in their own flow, and count only those.
+- **After a failed refresh** keep the last numbers for 5 minutes for live games, and until midnight for games today. Then the number goes.
+- **Library:** with the other Plex lists when the app connects, then at most every 15 minutes when Start comes back on screen.
+- Start opens with the last known library count at once. Never wait for a count before showing the screen.
+
+### 11.3 Weather icons
+
+<img src="screens/phone-07-weather-icons.png" width="260">
+
+Eleven flat, solid white shapes on a 48 × 48 grid. **Copy [`icons/drawable/`](icons/drawable/) into `res/drawable/`** as they are. They're single-path vector drawables, so they work in Compose and in the widget. [`icons/svg/`](icons/svg/) has the same shapes to look at.
+
+`weather_glyph()` already picks one. Pass its answer through the bridge (1.4) and only map name to drawable in Kotlin:
+
+| `weather_glyph` | Drawable | Short label |
+|---|---|---|
+| `clear-day` | `ic_weather_clear_day` | clear |
+| `clear-night` | `ic_weather_clear_night` | clear |
+| `partly-day` | `ic_weather_partly_day` | partly cloudy |
+| `partly-night` | `ic_weather_partly_night` | partly cloudy |
+| `cloud` | `ic_weather_cloud` | cloudy |
+| `fog` | `ic_weather_fog` | fog |
+| `drizzle` | `ic_weather_drizzle` | drizzle |
+| `rain` | `ic_weather_rain` | rain |
+| `sleet` | `ic_weather_sleet` | freezing rain |
+| `snow` | `ic_weather_snow` | snow |
+| `storm` | `ic_weather_storm` | storm |
+
+- Now and each hour use their own `is_day`. **A day always uses the day version.**
+- The short label is for Start and the widget, where the full condition ("Thunderstorm, hail") doesn't fit. Information keeps the full one.
+- Always white, never colored. Beside text that already says the weather, the icon has no description for TalkBack. In the hour and day rows, which have no such text, its description is the short label.
+- Only the phone app and widget use these. The TV has its own look (5.3).
+
+### 11.4 Information, and Start's information tile
+
+<img src="screens/phone-02-information.png" width="260">
+
+- **Now:** the icon at 72, on the right, level with the temperature, under **check now**. The rest of the tile stays.
+- **Next hours and 5 days:** the icon at 26 between the time or day and the temperature. Columns inside the row's 14 padding: 92 for the time or day, 40 for the icon, the temperature takes the rest, and the chance of rain is right-aligned.
+- **Start's information tile:** the subtitle becomes `41° · cloudy`, with the icon at 42 in the **bottom right** corner, 12 from the right and 8 from the bottom. The top right is taken by the title. Without weather, it stays `weather · leaf` with no icon.
+- The Leaf's card, the advisory and everything else on the page stay.
+
+### 11.5 Widget
+
+| Wide | Tall | What the tiles say |
+|---|---|---|
+| <img src="screens/phone-03-widget-wide.png" width="220"> | <img src="screens/phone-04-widget-tall.png" width="220"> | <img src="screens/phone-06-widget-tiles.png" width="220"> |
+
+**Only the row of three changes.** The resume picture, the app logos, **all apps**, the colors, the row heights and the taps stay as built.
+
+Each tile has a number at the top left and a label at the bottom left, one line each:
+
+| | Wide | Tall |
+|---|---|---|
+| Number | 27 sp, regular, white | 34 sp, regular, white |
+| Label | 12 sp, bold, white | 13 sp, bold, white |
+| Padding | 10 left and right, 7 top, 8 bottom | 10 |
+| Weather icon | 30, top right, 8 from the right, 6 from the top | 30, 8 from the right, 12 from the top |
+
+| Tile | When | Number | Label |
+|---|---|---|---|
+| **Info** `#3D5161` | The Leaf is charging | `68%`, no icon | `Leaf charging` |
+| | Otherwise | `41°` and the icon | The short label (11.3) |
+| | No weather, or older than 6 hours | None | `weather` |
+| **Sports** `#B13A30` | Games live | How many | `live now` |
+| | None live, games today | How many | `games today` |
+| | None, or not fresh (11.6) | None | `sports` |
+| **Library** `#6748C4` | Something new | How many | `new in library` |
+| | Nothing new | None | `library` |
+
+- The counts and the rules are the same as on Start (11.1).
+- The tile's size comes from the launcher. Check that `-12°` and `100°` don't touch the icon at the smallest width, and hide the icon if they would.
+- `68%` is the worked-out charge (9.1) at the time of the refresh. Today the widget shows `startPct`, the charge when charging began.
+- `WidgetSnapshot` gets separate fields for each number, label, icon name, the day the games are for, and the time each was read. Its old `infoLine` and `gamesLine` go. An old snapshot without the new fields shows labels only, never an empty tile.
+
+### 11.6 The widget's own refresh
+
+**Today the widget only redraws every 30 minutes; it doesn't fetch.** Its numbers change only while tvdash is open, so "2 live now" could stay for hours after the games end.
+
+- Add a `JobService` with Android's `JobScheduler`: every 30 minutes, with a network. It needs no new library. Schedule it in `onEnabled` and again in `onUpdate` if it's missing, for example after a restart. Cancel it in `onDisabled`.
+- One run reads today's scores, the weather, the Leaf and the library count, each on its own, so one failure doesn't stop the others. 20 seconds at most for all of it. Then save the snapshot and redraw.
+- It must work with tvdash closed, after **Exit** (9.5) too: read the accounts from storage, and don't start `PlaybackService` or `PhoneActivity`. Plex and the scores may be reachable only on the home network. When they aren't, that's a normal failure, with no message.
+- **Old numbers:** a live count older than 45 minutes goes, and the tile says `sports`. A count of today's games goes at midnight. The library count goes after 24 hours. A Leaf percentage older than 45 minutes gives way to the weather. A redraw has to apply these rules too, so keep the 30 minute `updatePeriodMillis`.
+- Android may run the job late to save battery, so the widget can be behind by more than half an hour. That's expected. Don't use exact alarms or a foreground service for it.
+- While tvdash is open, it keeps updating the widget as it does today.
+
+**Unit tests:** the words and number for each row of the tables in 11.1 and 11.5, the age rules, and that a season added at once counts as one.

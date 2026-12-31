@@ -2,6 +2,8 @@
 
 > **The monitor part is replaced (2026-12-31).** For everything on the TV, and the phone while it's plugged in, use
 > [`../ui-update/ui-update-build-spec.md`](../ui-update/ui-update-build-spec.md) instead of sections 2, 4, 5, 6.1, 7, 9.3, 9.4, 9.6 and 10 here.
+>
+> **The phone's Start tiles, weather icons and widget change too.** Its section 11 goes before 8.2 and 8.9 here.
 
 Written 2026-12-24, TV part changed 2026-12-27, for a coding agent. Branch `development`, folder `android/`.
 
