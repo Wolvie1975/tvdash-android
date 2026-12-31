@@ -616,7 +616,7 @@ Ten pages on the left, 520 wide and 80 high every 92, each with one line on its 
 
 <img src="screens/tv-25-screensaver.png" width="720">
 
-Five shapes on black, radius 48, no title bars. The same by day and by night. Jason chose the movement earlier ([`screensavers.html`](screensavers.html) shows it in the old colors). **The new colors are proposed, not approved yet.** Backgrounds: large `box` of the dark look, Leaf `#1F5038`, weather `#24506B`, game `#5C4A22`, up next its own art under a dark wash.
+Five shapes on black, radius 48, no title bars. The same by day and by night. Jason chose the movement earlier ([`screensavers.html`](screensavers.html) shows it in the old colors). Jason approved the new colors on 2026-12-31. Backgrounds: large `box` of the dark look, Leaf `#1F5038`, weather `#24506B`, game `#5C4A22`, up next its own art under a dark wash.
 
 | Window | Size | Side A | Side B | Shows |
 |---|---|---|---|---|
@@ -1038,11 +1038,9 @@ These have no picture. Build a plain version in the page's own style, and show i
 | **Signed out of Plex later, while connected** | On the TV: the code, "Enter this at plex.tv/link", and **New code** |
 | Cast & crew, Extras | A list or grid in the movie page's style |
 | Game details | The score by period, place and channel |
-| **TV opening** | 6.1 |
-| **TV screensaver in the new look** | 5.11 |
 | TV pages with a video in the corner, other than Home and Library | The rule in 4.4 |
 | **Change what's next** (5.1) | A list like the Library's Continue watching |
-| Eight of the nine Settings pages | Same frame and rows as Display |
+| Settings pages other than Display, Accounts, Ticker and Server | Same frame and rows as Display |
 | Collection letters on the phone | Same as 8.3 |
 
 ---
@@ -1107,9 +1105,9 @@ Stop after each, so Jason can see it on the TV. The old look stays until step 6,
 1. Light and dark, colors from the artwork, type, shapes, focus ring, dock with the counts, frame (4.1 to 4.3, 4.6), and **Home**.
 2. Player with all its controls, the next episode card, the corner video and glance (4.4, 4.5, 5.9). Today, going to another section calls `PlaybackService.stopPlayback()`: that has to go.
 3. Library, Browse all, Movie, Show, Collections.
-4. Apps, Information, Sports, Settings. Then the **ticker over Plex** (5.12), and its test over streaming apps.
+4. Apps, Information, Sports, Settings with every account changeable on the TV (5.10) and the Server page. Then the **ticker over Plex** (5.12), and its test over streaming apps.
 5. The cards for texts and calls, and the Leaf alarm once the ringing alarm itself is built (9.6). As of 2026-12-30 the app has only its "ring early" setting.
-6. Opening and screensaver, after Jason has seen them drawn. Then remove `tv/windows/`, the switch and Inter.
+6. Opening (6.1) and screensaver (5.11). Then remove `tv/windows/`, the switch and Inter.
 
 ### Milestone 1 build and test
 
@@ -1145,14 +1143,14 @@ connection. The release is signed with the local debug key for phone testing.
 | TV Show | Every episode has the same picture. The app uses each one's own |
 | TV player | Drawn with a video, so the light one differs only in its panels. Shown with glance open. Closed, it's `tv-16` |
 | TV ticker | Letters stand in for the team logos, and the headlines are made up |
-| TV Settings › Display | Only the first seven rows are in view, and Preview screensaver, Preview opening are left out |
+| TV Sports | Letters stand in for the team logos, and the date with its arrows is left out |
 | Phone Apps | ESPN is missing. It belongs there |
 | Phone pages | Drawn at 3:02 PM; the TV at 8:42 PM |
 
 ## 14. Confirmed, and assumed
 
-**Chosen by Jason:** everything on the monitor with the phone as just the engine, one screen made for Android, and **the Material dock on the left with the evening's timeline beside it, the counts of texts and missed calls in view, and light and dark by the time of day (2026-12-30 and 31)**. **v1's ticker over Plex, and over streaming apps later if a test passes, off by default (2026-12-31).** From before: the watch buttons in Sports, the Leaf's own panel in Information, the TV's Apps page as only a launcher (2026-12-31), how both screensavers move, the phone screens and their opening, what happens on plugging in and unplugging, quitting when the TV is turned off, the list of sports services, the options and defaults in Settings, having no search, texts and calls as in 9.4, the power icon on every phone page, the widget in its wide and tall sizes, weather in the Leaf's place when it isn't charging, and a Leaf alarm when it reaches its target.
+**Chosen by Jason:** everything on the monitor with the phone as just the engine, one screen made for Android, and **the Material dock on the left with the evening's timeline beside it, the counts of texts and missed calls in view, and light and dark by the time of day (2026-12-30 and 31)**. **Every main page, the opening and the screensaver in the new look, one at a time (2026-12-31).** Within those: less scrolling, a Watch button that only opens the app as long as the box names the channel, accounts that are easy to change, v1's Server page, and weather by city or by the phone's location. **v1's ticker over Plex, and over streaming apps later if a test passes, off by default (2026-12-31).** From before: the watch buttons in Sports, the Leaf's own panel in Information, the TV's Apps page as only a launcher (2026-12-31), how both screensavers move, the phone screens and their opening, what happens on plugging in and unplugging, quitting when the TV is turned off, the list of sports services, the options and defaults in Settings, having no search, texts and calls as in 9.4, the power icon on every phone page, the widget in its wide and tall sizes, weather in the Leaf's place when it isn't charging, and a Leaf alarm when it reaches its target.
 
 **Not confirmed by Jason, and they matter:** one click after plugging in when Android won't let tvdash open by itself (2.1), and a video that keeps playing in the corner (4.4).
 
-**Assumed, and easy to change:** sunrise and sunset as the times, the same font in light and dark, the counts' place in the dock, how the timeline fills and scrolls, the details of every page beyond Home and the player, glance and its G key, V for the corner video, the player's buttons and their order, T and the ticker's size and defaults, only one ticker style, the black phone screen and its tap, Z for Snooze, the Texts and calls page, no previews and no All sections, the 30 seconds before quitting when the TV is off, exit without asking, how often the widget refreshes, the Leaf alarm being off until turned on for a charge, its snooze and early choices, the refresh and hide times, the grey games tile, jumping to a letter by typing, and for texts and calls: the M key, the times, incoming calls, and the setting with its three choices.
+**Assumed, and easy to change:** sunrise and sunset as the times, the same font in light and dark, the counts' place in the dock, how the timeline fills and scrolls, glance and its G key, V for the corner video, the player's buttons and their order, T and the ticker's size and defaults, only one ticker style, the black phone screen and its tap, Z for Snooze, the Texts and calls page, no previews and no All sections, the 30 seconds before quitting when the TV is off, exit without asking, how often the widget refreshes, the Leaf alarm being off until turned on for a charge, its snooze and early choices, the refresh and hide times, the grey games tile, jumping to a letter by typing, and for texts and calls: the M key, the times, incoming calls, and the setting with its three choices.
