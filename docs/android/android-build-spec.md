@@ -27,7 +27,7 @@ Written 2026-12-24, monitor part rewritten 2026-12-31, for a coding agent. Branc
 
 | File | What it holds |
 |---|---|
-| [`screens/`](screens/) | TV: `tv-01` to `tv-15`, 1920 × 1080, each dark and as `-light`. Phone: drawn at 390 × 844 dp, saved at 2× |
+| [`screens/`](screens/) | TV: `tv-01` to `tv-17`, 1920 × 1080, each dark and as `-light`. Phone: drawn at 390 × 844 dp, saved at 2× |
 | [`screensavers.html`](screensavers.html) | Both screensavers, moving. The TV's is in the old colors |
 | [`measurements.csv`](measurements.csv) | Position, size, font, color and corner radius of everything on the **phone** screens. **Use it for exact numbers there.** For the TV, the numbers are in sections 4 and 5 |
 | [`../android-test-app-spec.md`](../android-test-app-spec.md) | The test app that comes first |
@@ -530,11 +530,20 @@ Places are on the whole 1920 × 1080 screen. The pictures are the dark ones. Eac
 
 The picture is in 4.5. A video fills the screen, with no dock.
 
-- **Controls:** a bar at 56 from the left and 48 from the bottom, `bg`, radius 56, 1808 wide, or 1330 while glance is open. Name 36 and episode 22 on the left. Then **Back 10, Pause, Forward 30, Subtitles, Audio, Sleep, Episodes, Next**, 84 high, with the timeline under them, 14 high. Pause is a 150 wide pill in `primary`. Movies have no Episodes or Next. With glance open, Audio and Sleep move into Subtitles' shelf and Next goes, as in the picture.
-- Subtitles, Audio, Sleep and Episodes open a shelf above the buttons, in the same bar. The chosen one is a pill in `primary`.
-- Any key or mouse movement shows the controls. They hide after 4 seconds while playing, and stay while paused.
+<img src="screens/tv-16-player.png" width="720">
+
+- **Controls:** a bar at 56 from the left and 48 from the bottom, 1808 wide, radius 56, padding 30 / 44, dark in both looks. From the top: name 36 / 600 and episode 22, with `17 min in, 26 min left, ends 9:08` on the right; the timeline, 14 high; then the buttons, 84 high, each with its name under it at 21.
+- **Buttons, in order:** From start · Back 10 · **Pause** · Forward 30 · Next episode · Episodes · Subtitles · Audio · Sleep · Ticker · Stop. Pause is a wider pill in `primary`. The others share the rest of the width.
+- **Subtitles and Audio** have the current choice as their name, `English`, else `Off`. Sleep shows the time left while it's on. Ticker shows `Ticker on` or `Ticker off` (5.12).
+- A movie has no Next episode or Episodes. The last episode has no Next episode. With the ticker switched off in Settings there's no Ticker button.
+- **Stop** saves the place and goes back to the page the video started from, with nothing in the corner. Esc leaves it playing there (4.4).
+- **Timeline:** click or drag to move. The time under the mouse shows above it.
+- **Shelf:** Subtitles, Audio, Sleep and Episodes open one above the timeline, in the same bar. The chosen one is a pill in `primary`. Sleep, as in v1: 15, 30, 45 minutes, 1 h, 1 h 30, 2 h, the end of the episode or movie, Off.
+- Any key or mouse movement shows the controls. They hide after 4 seconds while playing, and stay while paused or while a shelf is open.
 - Controls hidden: ←→ seek −10 and +30 seconds, Enter or Space pauses. Showing: ←→ moves between buttons, ↑ goes to the timeline.
-- Esc: 4.7. The end time is in glance and beside the timeline.
+- **With glance open** (picture in 4.5), the bar is 1388 wide with Back 10, Pause, Forward 30, Subtitles and Episodes. The rest are back when glance closes.
+- Esc: 4.7.
+- **Next episode card**, as in v1: when the credits start, a card at the bottom right, 600 wide, `bg`, radius 48: the episode's picture, name and number, `Playing in 10 s`, **Play now** and **Watch credits**. It counts down 10 seconds, then plays. No credits marker in Plex: the card shows when the episode ends, with no countdown. "Play the next episode by itself" off: no countdown either.
 
 ### 5.10 Settings
 
@@ -547,7 +556,7 @@ Eight pages on the left, 520 wide, each with one line on its state. The open one
 | Display | **Light and dark** (By time) · Screensaver (after 10 min) · Preview screensaver · Dim the screensaver at night, 10 PM to 6 AM (on) · **Colors from the artwork**, for dark (on) · Opening animation (on) · Preview opening · Time format (12-hour) · Text size (Normal) · Picture size (Fit to TV) · Resolution, opens Android's display settings |
 | Accounts | Plex · Nissan Leaf · Leaf alarm rings early (Off, 5, 10, 15 min; Off) · MyNewsFeed scores · Weather: Units (°F), Location. A click on an account: details, sign in or out |
 | Apps | A switch per app (on), last used first. Not installed: Install |
-| Sports | Show Sports (on) · a switch per service: YouTube TV, ESPN, Prime Video, Netflix, Apple TV (on), Peacock, Paramount+ (off) |
+| Sports and ticker | Show Sports (on) · a switch per service: YouTube TV, ESPN, Prime Video, Netflix, Apple TV (on), Peacock, Paramount+ (off) · **Ticker over Plex** (on) · What it shows: Live scores, News, Kansas City, Sports, Entertainment (on), Your topics, Tech (off) · Headlines from the last 3, 6, 12 or 24 hours (6) · Ticker speed (Normal) |
 | Playback | **Keep playing in the corner** (on; off pauses instead) · Quality at home (Original) · Quality away from home (1080p) · Skip intros by itself (off) · Play the next episode by itself (on) |
 | Texts and calls | On the TV (Name, Count only, Off; Name) · Notification access · Show over other apps, for 9.4 and 9.6. The last two open Android's settings |
 | About | Status of each account · Version · What's new · Save a log |
@@ -579,6 +588,28 @@ Eight pages on the left, 520 wide, each with one line on its state. The open one
 - The phone stays black.
 - **A video playing in the corner** counts as playing.
 - It's a layer inside `TvActivity`, not Android's own screen saver.
+
+### 5.12 News and sports ticker
+
+<img src="screens/tv-17-ticker.png" width="720">
+
+Live scores and headlines, moving along the bottom of a full-screen Plex video. It's v1's, in its floating style only.
+
+- **Place:** 56 from the left, 24 from the bottom, 1808 × 80, radius 40, dark in both looks. The time is a fixed cell of 142 at the right end. With glance open the bar is 1388 wide.
+- **An item:** a label (the league in the live game yellow of 4.1, a section in `box-high`), then the two teams with logo and score and the game's clock, or the headline at 27 and its age. 52 between items. No logo: the team's letters.
+- **Order:** scores and headlines take turns, at most 30 items a round. New data comes in at the end of a round, so the text never jumps.
+- **Scores:** live games, and a game that ends while you watch, for 30 minutes. Fetch every 60 seconds, headlines every 5 minutes.
+- **Speed:** 80, 120 (Normal) or 170 px a second.
+- **It hides** while the controls or the next episode card show, and when the video goes to the corner. Subtitles move up by 80 while it shows. It never takes focus, and a click on it does nothing.
+- **On and off:** the Ticker button, or **T**. Off lasts for this video, and for the next episode of the same show if it starts within 15 minutes.
+- **It fetches only while it can show.** It reads the same database as Sports, so it works where Sports does. No answer for 10 minutes, or nothing to show: no bar.
+- **The code:** the queries are in `crates/events/src/ticker.rs`, but `crates/mobile` doesn't export them yet. The rules for order, finished games and hiding are in v1's `crates/app/src/ticker.rs`, in the `tvdash` repo. Copy what's needed, with its tests.
+
+**Over streaming apps: later, and only after a test.** It would use "Display over other apps", like the cards in 9.4.
+
+- The test app's label showed over Netflix, YouTube TV, YouTube and Apple TV for a few seconds (2026-12-29). A moving bar for a whole show is untested.
+- **Test:** the bar over each app for a full episode on the Vizio. Good when the video stays smooth, the bar doesn't stop or vanish, clicks and keys still reach the app, and the app's own subtitles can be read.
+- **Then** add **Ticker over streaming apps**, off by default, with a switch per app. It can't see the app's controls or move its subtitles, so a click on the bar hides it until the app is opened again.
 
 ---
 
@@ -1020,9 +1051,9 @@ Stop after each one. Jason tests a **release** build.
 Stop after each, so Jason can see it on the TV. The old look stays until step 6, behind a switch in Settings › About, so there's always a working TV.
 
 1. Light and dark, colors from the artwork, type, shapes, focus ring, dock with the counts, frame (4.1 to 4.3, 4.6), and **Home**.
-2. Player, the corner video and glance (4.4, 4.5, 5.9). Today, going to another section calls `PlaybackService.stopPlayback()`: that has to go.
+2. Player with all its controls, the next episode card, the corner video and glance (4.4, 4.5, 5.9). Today, going to another section calls `PlaybackService.stopPlayback()`: that has to go.
 3. Library, Browse all, Movie, Show, Collections.
-4. Apps, Information, Sports, Settings.
+4. Apps, Information, Sports, Settings. Then the **ticker over Plex** (5.12), and its test over streaming apps.
 5. The cards for texts and calls, and the Leaf alarm once the ringing alarm itself is built (9.6). As of 2026-12-30 the app has only its "ring early" setting.
 6. Opening and screensaver, after Jason has seen them drawn. Then remove `tv/windows/`, the switch and Inter.
 
@@ -1058,15 +1089,16 @@ connection. The release is signed with the local debug key for phone testing.
 | All | Titles, scores and the Leaf's numbers are samples. **The light ones are the same evening moved to 2:42 PM.** **The TV's artwork is drawn by hand as a stand-in** for Plex's posters and art |
 | TV Home and Apps | App names stand in for the real logos |
 | TV Show | Every episode has the same picture. The app uses each one's own |
-| TV player | Drawn with a video, so the light one differs only in its panels. Shown with glance open. Closed, the bar is 1808 wide and has all eight buttons |
+| TV player | Drawn with a video, so the light one differs only in its panels. Shown with glance open. Closed, it's `tv-16` |
+| TV ticker | Letters stand in for the team logos, and the headlines are made up |
 | TV Settings › Display | Only the first seven rows are in view, and Preview screensaver, Preview opening are left out |
 | Phone Apps | ESPN is missing. It belongs there |
 | Phone pages | Drawn at 3:02 PM; the TV at 8:42 PM |
 
 ## 14. Confirmed, and assumed
 
-**Chosen by Jason:** everything on the monitor with the phone as just the engine, one screen made for Android, and **the Material dock on the left with the evening's timeline beside it, the counts of texts and missed calls in view, and light and dark by the time of day (2026-12-30 and 31)**. From before: the watch buttons in Sports, the Leaf's own panel in Information, the games above the apps, how both screensavers move, the phone screens and their opening, what happens on plugging in and unplugging, quitting when the TV is turned off, the list of sports services, the options and defaults in Settings, having no search, texts and calls as in 9.4, the power icon on every phone page, the widget in its wide and tall sizes, weather in the Leaf's place when it isn't charging, and a Leaf alarm when it reaches its target.
+**Chosen by Jason:** everything on the monitor with the phone as just the engine, one screen made for Android, and **the Material dock on the left with the evening's timeline beside it, the counts of texts and missed calls in view, and light and dark by the time of day (2026-12-30 and 31)**. **v1's ticker over Plex, and over streaming apps later if a test passes, off by default (2026-12-31).** From before: the watch buttons in Sports, the Leaf's own panel in Information, the games above the apps, how both screensavers move, the phone screens and their opening, what happens on plugging in and unplugging, quitting when the TV is turned off, the list of sports services, the options and defaults in Settings, having no search, texts and calls as in 9.4, the power icon on every phone page, the widget in its wide and tall sizes, weather in the Leaf's place when it isn't charging, and a Leaf alarm when it reaches its target.
 
 **Not confirmed by Jason, and they matter:** one click after plugging in when Android won't let tvdash open by itself (2.1), and a video that keeps playing in the corner (4.4).
 
-**Assumed, and easy to change:** sunrise and sunset as the times, the same font in light and dark, the counts' place in the dock, how the timeline fills and scrolls, the details of every page beyond Home and the player, glance and its G key, V for the corner video, the black phone screen and its tap, Z for Snooze, the Texts and calls page, no previews and no All sections, the 30 seconds before quitting when the TV is off, exit without asking, how often the widget refreshes, the Leaf alarm being off until turned on for a charge, its snooze and early choices, the refresh and hide times, the grey games tile, jumping to a letter by typing, and for texts and calls: the M key, the times, incoming calls, and the setting with its three choices.
+**Assumed, and easy to change:** sunrise and sunset as the times, the same font in light and dark, the counts' place in the dock, how the timeline fills and scrolls, the details of every page beyond Home and the player, glance and its G key, V for the corner video, the player's buttons and their order, T and the ticker's size and defaults, only one ticker style, the black phone screen and its tap, Z for Snooze, the Texts and calls page, no previews and no All sections, the 30 seconds before quitting when the TV is off, exit without asking, how often the widget refreshes, the Leaf alarm being off until turned on for a charge, its snooze and early choices, the refresh and hide times, the grey games tile, jumping to a letter by typing, and for texts and calls: the M key, the times, incoming calls, and the setting with its three choices.

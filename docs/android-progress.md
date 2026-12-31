@@ -9,7 +9,7 @@ and [external-display test plan](android-test-app-spec.md).
 everything is on the monitor and the phone's own screen is black. On the monitor, tvdash becomes one normal
 Android window: a dock on the left, Home as a timeline of the evening, light by day and dark after sunset. The [build spec](android/android-build-spec.md)
 has it: sections 2, 4, 5 and 7, and milestones 15 and 16. **Neither is started.** Milestone 15 begins with six
-tests on the Pixel and the Vizio, because the window approach isn't proven. Everything below describes the app as
+tests on the Pixel and the Vizio, because the window approach isn't proven. The player gets v1's controls (5.9) and v1's news and sports ticker over Plex (5.12). Everything below describes the app as
 built, with the old Windows look.
 
 **Milestone 14 (final milestone) is built and verified on the Pixel + TV.**
