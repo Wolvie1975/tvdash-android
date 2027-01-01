@@ -103,7 +103,7 @@ Keep it thin: small plain types, no UI text. Kotlin formats what people read.
 | Browse all | `random_movies`, `unstarted_random_shows` (the 10 picks); `section_letter_counts`, `section_letter` (letters) |
 | Movie, extras, cast | `movie_detail`, `extras` |
 | Show, seasons, episodes, next episode | `show_seasons`, `season_episodes`, `show_on_deck`, `adjacent_episode` |
-| Collections | `collections`, `collection_entries` |
+| Collections | `collections`, `collection_entries`, `collection_watched_count` (the list has no watched counts) |
 | Skip intro and credits | `markers` |
 | Images | `poster`, `backdrop` |
 | Resume points | `report_progress`, `scrobble` |
@@ -679,6 +679,7 @@ Jason picked the look from the two pictures. The rows without a picture are sugg
 | <img src="screens/phone-12-collections.png" width="240"> | <img src="screens/phone-13-collection.png" width="240"> |
 
 - **All:** the collection in progress on top, then two across, A–Z, with the same letter tile.
+  Each tile has the collection's poster at the right, 72 × 108, with the name (up to 3 lines) and `4 / 23` beside it.
 - **One:** play next, order, hide watched, then posters three across with the full title and year.
 
 ### 8.6 Scoreboard

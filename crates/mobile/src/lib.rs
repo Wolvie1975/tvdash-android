@@ -621,6 +621,11 @@ impl PlexSession {
             .collect())
     }
 
+    /// Watched titles in one collection. `collections` can't tell, because Plex leaves it out of the list.
+    pub fn collection_watched_count(&self, collection_key: String) -> Result<u32, BridgeError> {
+        Ok(runtime()?.block_on(self.client.collection_watched_count(&collection_key))?)
+    }
+
     pub fn collection_items(&self, collection_key: String) -> Result<Vec<LibraryItem>, BridgeError> {
         let (rows, _) = runtime()?.block_on(self.client.collection_entries(&collection_key))?;
         Ok(rows.into_iter().map(to_library_item).collect())
