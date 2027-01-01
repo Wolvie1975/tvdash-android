@@ -56,6 +56,8 @@ internal class TvKeyController {
     var onEscape: (() -> Unit)? = null
     var onHome: (() -> Unit)? = null
     var onSeek: ((Long) -> Unit)? = null
+    var onMoveDockFocus: ((Int) -> Unit)? = null
+    var onConfirmDock: (() -> Unit)? = null
     var onOpenNotice: (() -> Unit)? = null
     var onUserActivity: (() -> Unit)? = null
 
@@ -70,15 +72,21 @@ internal class TvKeyController {
                     true
                 } else false
             }
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER -> {
+                if (hasVideo && onConfirmDock != null) {
+                    onConfirmDock?.invoke()
+                    true
+                } else false
+            }
             KeyEvent.KEYCODE_DPAD_LEFT -> {
                 if (hasVideo) {
-                    onSeek?.invoke(-10_000)
+                    onMoveDockFocus?.invoke(-1) ?: onSeek?.invoke(-10_000)
                     true
                 } else false
             }
             KeyEvent.KEYCODE_DPAD_RIGHT -> {
                 if (hasVideo) {
-                    onSeek?.invoke(30_000)
+                    onMoveDockFocus?.invoke(1) ?: onSeek?.invoke(30_000)
                     true
                 } else false
             }
@@ -227,6 +235,7 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController, onQuit: () -> Un
     var libraryTabKind by remember { mutableStateOf("movie") }
     var subBackdrop by remember { mutableStateOf<Pair<String?, String?>>(null to null) }
     var dockVisible by remember { mutableStateOf(true) }
+    var focusedDockIndex by remember { mutableIntStateOf(1) }
     var interactionTick by remember { mutableIntStateOf(0) }
     var screensaverOpen by remember { mutableStateOf(false) }
     var openingOpen by remember { mutableStateOf(false) }
@@ -278,7 +287,7 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController, onQuit: () -> Un
     }
 
     // Keyboard routing.
-    DisposableEffect(keys, activeItem, allSectionsOpen, dockVisible) {
+    DisposableEffect(keys, activeItem, allSectionsOpen, dockVisible, focusedDockIndex) {
         keys.onUserActivity = {
             if (openingOpen) openingOpen = false
             if (screensaverOpen) screensaverOpen = false
@@ -294,6 +303,21 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController, onQuit: () -> Un
             dockVisible = true
             interactionTick++
         }
+        keys.onMoveDockFocus = if (activeItem != null && dockVisible) { delta ->
+            focusedDockIndex = (focusedDockIndex + delta).coerceIn(0, 3)
+            interactionTick++
+        } else null
+        keys.onConfirmDock = if (activeItem != null && dockVisible) {
+            {
+                when (focusedDockIndex) {
+                    0 -> PlaybackService.seekBy(-10_000)
+                    1 -> PlaybackService.togglePlayPause()
+                    2 -> PlaybackService.seekBy(30_000)
+                    3 -> PlaybackService.stopPlayback()
+                }
+                interactionTick++
+            }
+        } else null
         keys.onSectionShortcut = { target ->
             if (activeItem != null) PlaybackService.stopPlayback()
             subStack.clear()
@@ -339,6 +363,8 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController, onQuit: () -> Un
             clock = clock,
             dockVisible = dockVisible,
             interactionTick = interactionTick,
+            focusedDockIndex = focusedDockIndex,
+            onFocusDockIndex = { focusedDockIndex = it },
             onInteract = {
                 dockVisible = true
                 interactionTick++

@@ -59,14 +59,20 @@ Starting with **Part C (phone-only updates)**.
     - **f** (full screen ↔ corner `SurfaceView`): **Pass**
     - **2.4** (pause active streaming media): **Pending**
   - **Decision:** Since **a**, **b**, **d**, and **f** passed, proceed with **`TvActivity` as one normal Android window** in **Step A2**.
-  - **Step A2 (verified on Pixel + Vizio, 2027-01-01):**
+  - **Step A2 (committed `e613aff`, verified on Pixel + Vizio, 2027-01-01):**
     - `AndroidManifest.xml`: switched `TvActivity` to `launchMode="singleTask"` and added `POST_NOTIFICATIONS`.
     - `tv/TvActivity.kt`: promoted `TvActivity` to the single normal Android window on the TV (calls `requestFullscreenMode`, hides system bars, initializes `AppSettings`/`InfoStore`/`PlaybackService`, brings up `PhoneActivity` on `Display.DEFAULT_DISPLAY`, closes when `TvState` drops or moves to the phone). Removed `TvPresentation`.
     - `phone/PhoneActivity.kt` & `under/UnderTvScreen.kt`: forwarded launcher icon opens on an external display straight to `TvActivity` (then `finish()`), replaced `TvPresentation` calls with `openTvActivity`, removed `tvHiddenByApp` and dismissing the TV layer when a streaming app launches (still pauses Plex playback cleanly).
     - `display/TvReturnNotification.kt`: added a low-importance ongoing notification (`"tvdash is on the TV"`) with a **"Back to tvdash"** action (`PendingIntent` with `setLaunchDisplayId`, exempt from `BAL_BLOCK`) shown while connected and cancelled on disconnect/quit.
     - **TV player overlay fix (verified on Pixel + Vizio):** `TvScaledSurface` in `tv/windows/WindowsTheme.kt` always painted an opaque `Win.Bg` background over the `SurfaceView` even when `WindowsTvPlayer` passed `Color.Transparent`, hiding the video whenever the dock was visible; and `WindowsTvPlayer`'s 4 s auto-hide timer was a stub so the dock never hid. Added `backgroundColor` param to `TvScaledSurface` and wired `onHideDock` in `TvActivity.kt`.
-    - Optional follow-up: corner floating pill overlay (`SYSTEM_ALERT_WINDOW`) if returning from streaming apps still feels clunky after testing.
-  - **Next (resume here):** commit **Step A2**, then start **Step A3** (Plex connecting, errors, Retry, and sign-in code on the TV).
+  - **Direction change (2027-01-01):** Improve the existing Desktop/TV app (`tv/windows/`) instead of replacing it with the Material rewrite. Overarching goal: **make the phone part of the dual screen actually work better.**
+  - **Polish queue (in order):**
+    1. **Player startup & controls (implemented, ready to test):** added `PlaybackService.isBuffering`, centered `BufferingIndicator` showing `"Loading…"` / `"Buffering…"` + stream mode (`Direct Play` / `Converting`), kept dock visible while buffering, and added Left/Right + Enter keyboard navigation across dock buttons in `WindowsPlayer.kt` / `TvActivity.kt`.
+    2. **TV Collections watched counts:** reuse `PlexSession::collection_watched_count`.
+    3. **Easier return to `tvdash`:** prompt `POST_NOTIFICATIONS` once (and optional corner floating pill).
+    4. **Weather icons & visual polish:** reuse `ic_weather_*.xml` on `WindowsInformation.kt`.
+    5. **Reliability & security:** Plex error/retry on TV and encrypted storage for the scores SQL password.
+  - **Next (resume here):** build/install and verify **item 1 (Player startup & controls)** on the Pixel + Vizio, then move to **item 2 (TV Collections watched counts)**.
 
 **Milestone 14 (final milestone) is built and verified on the Pixel + TV.**
 Added:

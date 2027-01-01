@@ -79,6 +79,9 @@ class PlaybackService : MediaSessionService() {
         private val _isPlaying = MutableStateFlow(false)
         val isPlaying = _isPlaying.asStateFlow()
 
+        private val _isBuffering = MutableStateFlow(false)
+        val isBuffering = _isBuffering.asStateFlow()
+
         private val _positionMs = MutableStateFlow(0L)
         val positionMs = _positionMs.asStateFlow()
 
@@ -273,10 +276,12 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
+                _isBuffering.value = playbackState == Player.STATE_BUFFERING
                 if (playbackState == Player.STATE_ENDED) report(ProgressState.STOPPED)
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                _isBuffering.value = false
                 val current = active
                 val response = generateSequence(error.cause) { it.cause }
                     .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
@@ -300,6 +305,7 @@ class PlaybackService : MediaSessionService() {
         stopInternal()
         _playbackError.value = null
         _unpluggedPausedItemId.value = null
+        _isBuffering.value = true
         val hlsOffsetMs = if (stream.isHls && resumeMs > 1000) (resumeMs / 1000) * 1000 else 0L
         val rawUri = Uri.parse(stream.url)
         val uri = if (hlsOffsetMs > 0) {
@@ -368,6 +374,7 @@ class PlaybackService : MediaSessionService() {
         _activeItem.value = null
         _streamMode.value = null
         _isPlaying.value = false
+        _isBuffering.value = false
         _positionMs.value = 0L
         _durationMs.value = 0L
         readyForReporting = false

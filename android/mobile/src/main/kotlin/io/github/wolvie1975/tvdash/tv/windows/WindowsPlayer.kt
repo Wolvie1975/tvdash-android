@@ -1,17 +1,26 @@
 package io.github.wolvie1975.tvdash.tv.windows
 
 import android.view.SurfaceView
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -33,6 +42,8 @@ internal fun WindowsTvPlayer(
     clock: String,
     dockVisible: Boolean,
     interactionTick: Int,
+    focusedDockIndex: Int,
+    onFocusDockIndex: (Int) -> Unit,
     onInteract: () -> Unit,
     onHideDock: () -> Unit,
     onClose: () -> Unit
@@ -40,14 +51,18 @@ internal fun WindowsTvPlayer(
     val active by PlaybackService.activeItem.collectAsStateWithLifecycle()
     val item = active ?: return
     val playing by PlaybackService.isPlaying.collectAsStateWithLifecycle()
+    val buffering by PlaybackService.isBuffering.collectAsStateWithLifecycle()
+    val streamMode by PlaybackService.streamMode.collectAsStateWithLifecycle()
     val position by PlaybackService.positionMs.collectAsStateWithLifecycle()
     val duration by PlaybackService.durationMs.collectAsStateWithLifecycle()
     val videoSize by PlaybackService.videoSize.collectAsStateWithLifecycle()
     val error by PlaybackService.playbackError.collectAsStateWithLifecycle()
-    var focusedBtn by remember { mutableStateOf("pause") }
 
-    LaunchedEffect(dockVisible, playing, interactionTick) {
-        if (dockVisible && playing) {
+    val dockOrder = listOf("back", "pause", "fwd", "close")
+    val focusedBtn = dockOrder.getOrElse(focusedDockIndex) { "pause" }
+
+    LaunchedEffect(dockVisible, playing, buffering, interactionTick) {
+        if (dockVisible && playing && !buffering) {
             delay(4_000)
             onHideDock()
         }
@@ -80,8 +95,8 @@ internal fun WindowsTvPlayer(
             onRelease = { PlaybackService.detach(it) }
         )
 
-        if (dockVisible || !playing || error != null) {
-            // Scaled 1920x1080 overlay for title, clock ring, and bottom 1240-wide dock.
+        if (dockVisible || !playing || buffering || error != null) {
+            // Scaled 1920x1080 overlay for title, clock ring, buffering state, and bottom 1240-wide dock.
             TvScaledSurface(modifier = Modifier.fillMaxSize(), backgroundColor = Color.Transparent) {
                 Box(Modifier.fillMaxSize()) {
                     // Top left title (80, 40, 52/700)
@@ -100,11 +115,16 @@ internal fun WindowsTvPlayer(
                         modifier = Modifier.align(Alignment.TopEnd).offset(x = (-44).dp, y = 36.dp)
                     )
 
-                    error?.let {
-                        WinText(
-                            it,
+                    when {
+                        error != null -> WinText(
+                            error!!,
                             size = 24,
                             color = Color(0xFFFF9A9D),
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                        buffering -> BufferingIndicator(
+                            label = if (playing) "Buffering…" else "Loading…",
+                            detail = streamMode,
                             modifier = Modifier.align(Alignment.Center)
                         )
                     }
@@ -157,29 +177,78 @@ internal fun WindowsTvPlayer(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             DockButton("↺", "Back 10", focused = focusedBtn == "back", primary = false,
-                                onFocus = { focusedBtn = "back" }) {
+                                onFocus = { onFocusDockIndex(0) }) {
                                 PlaybackService.seekBy(-10_000)
                                 onInteract()
                             }
                             Spacer(Modifier.width(28.dp))
                             DockButton(if (playing) "❚❚" else "▶", if (playing) "Pause" else "Play",
                                 focused = focusedBtn == "pause", primary = true,
-                                onFocus = { focusedBtn = "pause" }) {
+                                onFocus = { onFocusDockIndex(1) }) {
                                 PlaybackService.togglePlayPause()
                                 onInteract()
                             }
                             Spacer(Modifier.width(28.dp))
                             DockButton("↻", "Forward 30", focused = focusedBtn == "fwd", primary = false,
-                                onFocus = { focusedBtn = "fwd" }) {
+                                onFocus = { onFocusDockIndex(2) }) {
                                 PlaybackService.seekBy(30_000)
                                 onInteract()
                             }
                             Spacer(Modifier.width(28.dp))
                             DockButton("✕", "Close", focused = focusedBtn == "close", primary = false,
-                                onFocus = { focusedBtn = "close" }, onClick = onClose)
+                                onFocus = { onFocusDockIndex(3) }, onClick = onClose)
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BufferingIndicator(
+    label: String,
+    detail: String?,
+    modifier: Modifier = Modifier
+) {
+    val transition = rememberInfiniteTransition(label = "tv-buffering")
+    val sweepStart by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1_100, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "tv-buffering-angle"
+    )
+    Row(
+        modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(Win.Nav)
+            .padding(horizontal = 32.dp, vertical = 22.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(22.dp)
+    ) {
+        Canvas(Modifier.size(44.dp)) {
+            drawArc(
+                color = Color(0x33FFFFFF),
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
+            )
+            drawArc(
+                color = Win.Focus,
+                startAngle = sweepStart,
+                sweepAngle = 95f,
+                useCenter = false,
+                style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            WinText(label, size = 28, weight = FontWeight.SemiBold)
+            if (!detail.isNullOrBlank()) {
+                WinText(detail, size = 18, color = Win.Sub)
             }
         }
     }
