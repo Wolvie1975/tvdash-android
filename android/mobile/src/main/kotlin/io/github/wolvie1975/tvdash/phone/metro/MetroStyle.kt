@@ -14,6 +14,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -172,12 +175,21 @@ internal fun MetroBottomBar(
 internal fun MetroTile(
     title: String,
     subtitle: String? = null,
+    count: String? = null,
+    contentDescription: String? = null,
     subtitleColor: Color = Color.Unspecified,
+    subtitleEndPadding: Dp = 0.dp,
     background: Color = Metro.Tile,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null
 ) {
     val clickable = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
+    val semanticsMod = if (contentDescription != null) {
+        Modifier.clearAndSetSemantics {
+            this.contentDescription = contentDescription
+            if (onClick != null) this.role = Role.Button
+        }
+    } else Modifier
     val resolvedSubtitleColor = if (subtitleColor != Color.Unspecified) {
         subtitleColor
     } else if (background == Metro.Accent) {
@@ -185,13 +197,37 @@ internal fun MetroTile(
     } else {
         Metro.Soft
     }
-    Column(
-        modifier.background(background).then(clickable).padding(14.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        MetroText(title, size = 20, weight = FontWeight.Light, maxLines = 2)
-        if (!subtitle.isNullOrBlank()) {
-            MetroText(subtitle, size = 13, color = resolvedSubtitleColor, maxLines = 1)
+    Box(modifier.background(background).then(clickable).then(semanticsMod)) {
+        if (!count.isNullOrBlank()) {
+            MetroText(
+                text = count,
+                size = 44,
+                weight = FontWeight.Light,
+                color = Metro.Text,
+                maxLines = 1,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 14.dp)
+            )
+        }
+        Column(
+            Modifier.fillMaxSize().padding(14.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            MetroText(
+                title,
+                size = 20,
+                weight = FontWeight.Light,
+                maxLines = 2,
+                modifier = if (!count.isNullOrBlank()) Modifier.padding(end = 56.dp) else Modifier
+            )
+            if (!subtitle.isNullOrBlank()) {
+                MetroText(
+                    subtitle,
+                    size = 13,
+                    color = resolvedSubtitleColor,
+                    maxLines = 1,
+                    modifier = if (subtitleEndPadding > 0.dp) Modifier.padding(end = subtitleEndPadding) else Modifier
+                )
+            }
         }
     }
 }

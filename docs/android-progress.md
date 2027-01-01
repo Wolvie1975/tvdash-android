@@ -1,9 +1,65 @@
 # Android development progress
 
-Updated 2026-12-29. The project moved out of the `tvdash` repo on 2026-12-27. Earlier commits named below are in that repo. See the [build spec](android/android-build-spec.md)
+Updated 2026-12-31. The project moved out of the `tvdash` repo on 2026-12-27. Earlier commits named below are in that repo. See the [build spec](android/android-build-spec.md)
 and [external-display test plan](android-test-app-spec.md).
 
 ## Resume here
+
+**Active: UI update (`Feature/ui-update`).** Building from
+[`ui-update/ui-update-build-spec.md`](ui-update/ui-update-build-spec.md), one step of section 3 at a time.
+Starting with **Part C (phone-only updates)**.
+
+- **Phone Collections page (not yet tried on the Pixel):** each tile has its Plex collection poster at the
+  right, 72 × 108 dp, with the name at 15 sp on up to three lines. Watched counts were always 0 because Plex
+  leaves them out of the collection list. `PlexSession::collection_watched_count` now reads each collection's titles.
+  Until a count is in, the tile shows only the total. The monitor's Collections page still shows 0 and can use the same call.
+- **Step C1 (committed `2bf1518`, verified on Pixel):**
+  - Rust bridge (`crates/media/src/plex.rs`, `crates/mobile/src/lib.rs`): added
+    `PlexClient::recently_added_count(since_epoch)` (movie `type=1` `totalSize` with
+    `X-Plex-Container-Size=0` + show `type=4` paginated distinct `grandparentRatingKey`s,
+    skipping music/photos) with unit test `recently_added_count_dedupes_seasons_and_skips_music`;
+    exported `PlexSession::recently_added_count`; added `glyph` to `WeatherInfo`,
+    `HourForecast`, and `DayForecast` using `weather::weather_glyph` (days always day-mode).
+  - Phone Start counts (`data/TileCounts.kt`, `data/SportsStore.kt`,
+    `phone/metro/MetroStyle.kt`, `phone/PhoneModel.kt`, `phone/metro/StartScreen.kt`,
+    `phone/metro/ScoreboardScreen.kt`, `phone/PhoneActivity.kt`):
+    added optional `count` (44 sp light, top right) and merged TalkBack `contentDescription`
+    to `MetroTile`; added `SportsStore.today` flow and shared `SportsStore.isLive`;
+    persisted cached `libraryNewCount` and refreshed at most every 15 min on Start;
+    refreshed today's scores on Start with `repeatOnLifecycle(STARTED)` (60 s live / 10 min idle)
+    with 5-min live / midnight today expiry after failures.
+- **Step C2 (committed `0138ef5`, verified on Pixel):**
+  - Copied all 11 white weather vector drawables into `res/drawable/ic_weather_*.xml`.
+  - Added `data/WeatherIcons.kt` mapping `weather_glyph` ids to drawables and short labels.
+  - Updated `InformationScreen.kt` (72 dp icon under **check now**; 26 dp icon in 40 dp column
+    between 92 dp time/day and temperature on **next hours** and **5 days**) and
+    `StartScreen.kt` (`41° · cloudy` subtitle + 42 dp icon at bottom right on **information**).
+- **Step C3 (verified on Pixel):**
+  - Updated `widget_wide.xml` and `widget_tall.xml` row of three using `FrameLayout` +
+    `layout_gravity` (number top left, label bottom left, 30 dp weather icon top right on Info).
+  - Added `widget/WidgetTileRules.kt` with age/expiry rules (45 min live, midnight today, 24 h
+    library, 45 min Leaf, 6 h weather), worked-out Leaf %, and narrow-width icon hiding.
+  - Replaced `WidgetSnapshot`'s legacy `infoLine`/`gamesLine` fields with per-source values and
+    timestamps in `TvdashWidgetProvider.kt`.
+  - Added `widget/WidgetRefreshJobService.kt` (periodic 30 min `JobScheduler`, 20 s timeout,
+    reads accounts from storage without starting `PhoneActivity`/`PlaybackService`), registered
+    in `AndroidManifest.xml`, and scheduled in `onEnabled`/`onUpdate` (cancelled in `onDisabled`).
+  - Wired `PhoneActivity.kt` to save the new snapshot fields.
+- **Widget clock and alarm row (built, not yet tested on the Pixel):** top row of the tall widget from
+  470 dp high, in `widget_tall.xml`, `TvdashWidgetProvider.kt` and `WidgetTileRules.resolveAlarm` (spec 11.5).
+- **Part C complete.**
+- **Step A1 (in progress, paused):**
+  - Updated `android/app` test app for checks `a` (taskbar forward to `TvActivity`), `c` (Messages `setLaunchBounds` small window), `e` (black screen toggle), `f` (full screen ↔ corner `SurfaceView` animation), and `2.4` (`MediaSessionManager.getActiveSessions` pause button).
+  - Results logged in [android-test-results.md](android-test-results.md):
+    - **a** (open from TV taskbar): **Pass**
+    - **b** (Netflix then back via taskbar): **Pass**
+    - **c** (Messages small window over video): **Fail** — Android 17 Desktop mode ignored `setLaunchBounds` and opened Messages in `mode=fullscreen` with `visible=false` behind `TvActivity`. Per spec section 3, Messages will open full screen.
+    - **d** (unplug / plug in 5× during video): **Pass**
+    - **e** (black phone screen keeps TV on): **Pending**
+    - **f** (full screen ↔ corner `SurfaceView`): **Pass**
+    - **2.4** (pause active streaming media): **Pending**
+  - **Decision:** Since **a**, **b**, **d**, and **f** passed, proceed with **`TvActivity` as one normal Android window** in **Step A2**.
+  - **Next (resume here):** finish quick checks **e** and **2.4** on the Pixel + Vizio, then start **Step A2** (`TvActivity` as the single window in `android/mobile`).
 
 **Milestone 14 (final milestone) is built and verified on the Pixel + TV.**
 Added:

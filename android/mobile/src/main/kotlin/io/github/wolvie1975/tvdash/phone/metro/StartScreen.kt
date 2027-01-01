@@ -3,6 +3,7 @@ package io.github.wolvie1975.tvdash.phone.metro
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -12,15 +13,24 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.util.UnstableApi
 import io.github.wolvie1975.tvdash.bridge.ContinueItem
 import io.github.wolvie1975.tvdash.bridge.PlexSession
+import io.github.wolvie1975.tvdash.data.InfoStore
+import io.github.wolvie1975.tvdash.data.SportsStore
+import io.github.wolvie1975.tvdash.data.TileCounts
+import io.github.wolvie1975.tvdash.data.WeatherIcons
 import io.github.wolvie1975.tvdash.notices.NoticeWatcher
 import io.github.wolvie1975.tvdash.playback.PlaybackService
 import kotlinx.coroutines.delay
@@ -28,6 +38,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private val clockFmt = DateTimeFormatter.ofPattern("h:mm", Locale.US)
 private val dateFmt = DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.US)
@@ -38,6 +49,7 @@ internal fun StartScreen(
     session: PlexSession?,
     serverName: String?,
     titles: List<ContinueItem>,
+    libraryNewCount: Int,
     busy: Boolean,
     error: String?,
     tvOffSecondsLeft: Int?,
@@ -50,18 +62,16 @@ internal fun StartScreen(
     onOpenSports: () -> Unit,
     onOpenSettings: () -> Unit,
     onRefresh: () -> Unit,
+    onRefreshLibraryCount: () -> Unit,
     onExit: () -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val notices by NoticeWatcher.counts.collectAsStateWithLifecycle()
     val settings by io.github.wolvie1975.tvdash.data.AppSettings.state.collectAsStateWithLifecycle()
+    val todaySports by SportsStore.today.collectAsStateWithLifecycle()
+    val weather by InfoStore.weather.collectAsStateWithLifecycle()
     val unpluggedId by PlaybackService.unpluggedPausedItemId.collectAsStateWithLifecycle()
-    val introProgress = remember { Animatable(if (settings.startupAnimation) 0f else 1f) }
-    LaunchedEffect(Unit) {
-        if (settings.startupAnimation) {
-            introProgress.animateTo(1f, tween(durationMillis = 520, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)))
-        }
-    }
     var clock by remember { mutableStateOf(LocalTime.now().format(clockFmt)) }
     var date by remember { mutableStateOf(LocalDate.now().format(dateFmt)) }
     LaunchedEffect(Unit) {
@@ -69,6 +79,47 @@ internal fun StartScreen(
             clock = LocalTime.now().format(clockFmt)
             date = LocalDate.now().format(dateFmt)
             delay(15_000)
+        }
+    }
+
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(lifecycleOwner, settings.sportsDbUrl) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            onRefreshLibraryCount()
+            if (settings.sportsDbUrl.isBlank()) return@repeatOnLifecycle
+            while (true) {
+                SportsStore.refresh(0)
+                nowMs = System.currentTimeMillis()
+                val intervalMs = if (SportsStore.today.value.liveCount > 0) {
+                    TileCounts.SPORTS_LIVE_REFRESH_MS
+                } else {
+                    TileCounts.SPORTS_IDLE_REFRESH_MS
+                }
+                delay(intervalMs)
+            }
+        }
+    }
+
+    val libraryTile = remember(libraryNewCount, serverName) {
+        TileCounts.libraryOnStart(libraryNewCount, serverName)
+    }
+    val sportsTile = remember(todaySports, settings.sportsDbUrl, nowMs, date) {
+        TileCounts.sportsOnStart(
+            hasAccount = settings.sportsDbUrl.isNotBlank(),
+            liveCount = todaySports.liveCount,
+            todayCount = todaySports.todayCount,
+            fetchedAtMs = todaySports.fetchedAtMs,
+            fetchedDayIso = todaySports.fetchedDayIso,
+            failed = todaySports.lastFetchFailed,
+            nowMs = nowMs,
+            currentDayIso = TileCounts.todayIso()
+        )
+    }
+    val introProgress = remember { Animatable(if (settings.startupAnimation) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (settings.startupAnimation) {
+            introProgress.animateTo(1f, tween(durationMillis = 520, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)))
         }
     }
 
@@ -231,7 +282,9 @@ internal fun StartScreen(
             )
             MetroTile(
                 title = "library",
-                subtitle = serverName ?: "movies · tv · collections",
+                subtitle = libraryTile.subtitle,
+                count = libraryTile.count,
+                contentDescription = libraryTile.contentDescription,
                 subtitleColor = Color(0xFFE0F4FC),
                 background = Metro.Accent,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -279,13 +332,33 @@ internal fun StartScreen(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 onClick = onOpenApps
             )
-            MetroTile(
-                title = "information",
-                subtitle = "weather · leaf",
-                background = Metro.TileLight,
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                onClick = onOpenInfo
-            )
+            val w = weather
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                val infoSub = if (w != null) {
+                    "${w.temperature.roundToInt()}° · ${WeatherIcons.shortLabel(w.glyph)}"
+                } else {
+                    "weather · leaf"
+                }
+                MetroTile(
+                    title = "information",
+                    subtitle = infoSub,
+                    subtitleEndPadding = if (w != null) 44.dp else 0.dp,
+                    background = Metro.TileLight,
+                    modifier = Modifier.fillMaxSize(),
+                    onClick = onOpenInfo
+                )
+                if (w != null) {
+                    val icon = WeatherIcons.resolve(w.glyph)
+                    Image(
+                        painter = painterResource(icon.drawableRes),
+                        contentDescription = null,
+                        colorFilter = ColorFilter.tint(Color.White),
+                        modifier = Modifier.align(Alignment.BottomEnd)
+                            .padding(end = 12.dp, bottom = 8.dp)
+                            .size(42.dp)
+                    )
+                }
+            }
         }
 
         // Row: Sports (respecting Settings › Sports › Show games tile) + Settings
@@ -293,7 +366,9 @@ internal fun StartScreen(
             if (settings.showGamesTile) {
                 MetroTile(
                     title = "sports",
-                    subtitle = "scores · watch",
+                    subtitle = sportsTile.subtitle,
+                    count = sportsTile.count,
+                    contentDescription = sportsTile.contentDescription,
                     subtitleColor = Color(0xFFFADBD8),
                     background = Color(0xFFB13A30),
                     modifier = Modifier.weight(1f).fillMaxHeight(),

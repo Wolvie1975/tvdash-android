@@ -5,8 +5,10 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.net.Uri
+import android.provider.Telephony
 import android.view.Display
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -94,6 +96,21 @@ internal fun OtherAppsScreen(
             }
         }
 
+        Label("Small window over video (A1-c)")
+        if (tvDisplayId != null) {
+            Action("Messages (small window, keep video)") {
+                val pkg = Telephony.Sms.getDefaultSmsPackage(context)
+                val smsIntent = pkg?.let { context.packageManager.getLaunchIntentForPackage(it) }
+                val err = launchOtherApp(
+                    context,
+                    "Messages (bounds)",
+                    tvDisplayId,
+                    smsIntent,
+                    bounds = Rect(1160, 80, 1880, 940)
+                )
+                status = err ?: "Messages requested in small window (720×860). Check if video keeps playing."
+            }
+        }
         Label("Streaming link")
         BasicTextField(
             value = link,
@@ -109,7 +126,13 @@ internal fun OtherAppsScreen(
     }
 }
 
-internal fun launchOtherApp(context: Context, label: String, displayId: Int, intent: Intent?): String? {
+internal fun launchOtherApp(
+    context: Context,
+    label: String,
+    displayId: Int,
+    intent: Intent?,
+    bounds: Rect? = null
+): String? {
     if (intent == null) {
         EventLog.record("No launch intent for $label")
         return "$label is unavailable."
@@ -127,9 +150,10 @@ internal fun launchOtherApp(context: Context, label: String, displayId: Int, int
     }
 
     val options = ActivityOptions.makeBasic().setLaunchDisplayId(displayId)
+    if (bounds != null) options.setLaunchBounds(bounds)
     return try {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), options.toBundle())
-        EventLog.record("Requested $label on display $displayId")
+        EventLog.record("Requested $label on display $displayId${if (bounds != null) " bounds=$bounds" else ""}")
         null
     } catch (error: RuntimeException) {
         EventLog.record("Launch failed for $label on display $displayId: ${error.javaClass.simpleName}")

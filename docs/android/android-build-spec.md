@@ -1,5 +1,10 @@
 # tvdash v2 for Android: build spec
 
+> **The monitor part is replaced (2026-12-31).** For everything on the TV, and the phone while it's plugged in, use
+> [`../ui-update/ui-update-build-spec.md`](../ui-update/ui-update-build-spec.md) instead of sections 2, 4, 5, 6.1, 7, 9.3, 9.4, 9.6 and 10 here.
+>
+> **The phone's Start tiles, weather icons and widget change too.** Its section 11 goes before 8.2 and 8.9 here.
+
 Written 2026-12-24, TV part changed 2026-12-27, for a coding agent. Branch `development`, folder `android/`.
 
 **What it is:** one Android app for one phone (Pixel 11, Android 17). Plugged into the TV, the TV shows a dashboard called **Windows** and the phone sits under it as a display. Unplugged, the phone is a full touch app in a **Metro** style.
@@ -98,7 +103,7 @@ Keep it thin: small plain types, no UI text. Kotlin formats what people read.
 | Browse all | `random_movies`, `unstarted_random_shows` (the 10 picks); `section_letter_counts`, `section_letter` (letters) |
 | Movie, extras, cast | `movie_detail`, `extras` |
 | Show, seasons, episodes, next episode | `show_seasons`, `season_episodes`, `show_on_deck`, `adjacent_episode` |
-| Collections | `collections`, `collection_entries` |
+| Collections | `collections`, `collection_entries`, `collection_watched_count` (the list has no watched counts) |
 | Skip intro and credits | `markers` |
 | Images | `poster`, `backdrop` |
 | Resume points | `report_progress`, `scrobble` |
@@ -655,6 +660,7 @@ Jason picked the look from the two pictures. The rows without a picture are sugg
 | <img src="screens/phone-05-library.png" width="200"> | <img src="screens/phone-06-browse-all.png" width="200"> | <img src="screens/phone-07-letters.png" width="200"> | <img src="screens/phone-08-letter-open.png" width="200"> |
 
 - **movies** and **tv series** open Browse all: 10 random picks, A–Z, new every visit.
+- **collections** opens the movie collections. There is no tile for TV collections (Jason, 2026-12-31).
 - The blue **all** tile opens the letters. Empty letters are grey.
 
 ### 8.4 Movie, show and season
@@ -674,6 +680,7 @@ Jason picked the look from the two pictures. The rows without a picture are sugg
 | <img src="screens/phone-12-collections.png" width="240"> | <img src="screens/phone-13-collection.png" width="240"> |
 
 - **All:** the collection in progress on top, then two across, A–Z, with the same letter tile.
+  Each tile has the collection's poster at the right, 72 × 108, with the name (up to 3 lines) and `4 / 23` beside it.
 - **One:** play next, order, hide watched, then posters three across with the full title and year.
 
 ### 8.6 Scoreboard
@@ -731,6 +738,8 @@ Use the largest layout that fits, and stretch the tiles to the space. Full width
 - After an exit (9.5) the widget stays and keeps refreshing.
 
 ### 8.10 Screen saver: big type
+
+**Replaced on 2026-12-31** by three screen savers with a selector: section 11.7 of the [UI update spec](../ui-update/ui-update-build-spec.md).
 
 <img src="screens/phone-27-screensaver.png" width="240">
 

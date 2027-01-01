@@ -71,15 +71,6 @@ internal fun LibraryHubScreen(
                     onClick = { onOpenCollections(movieSection) }
                 )
             }
-            if (showSection != null) {
-                MetroTile(
-                    title = "tv collections",
-                    subtitle = "show collections",
-                    background = Metro.Tile,
-                    modifier = Modifier.fillMaxWidth().height(92.dp),
-                    onClick = { onOpenCollections(showSection) }
-                )
-            }
         }
     }
 }

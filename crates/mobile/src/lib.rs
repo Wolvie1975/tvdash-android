@@ -220,6 +220,7 @@ pub struct HourForecast {
     pub hour_label: String,
     pub temp: f64,
     pub code: u8,
+    pub glyph: String,
     pub precip_pct: u8,
 }
 
@@ -229,6 +230,7 @@ pub struct DayForecast {
     pub high: f64,
     pub low: f64,
     pub code: u8,
+    pub glyph: String,
     pub precip_pct: u8,
 }
 
@@ -237,6 +239,7 @@ pub struct WeatherInfo {
     pub temperature: f64,
     pub feels_like: Option<f64>,
     pub condition: String,
+    pub glyph: String,
     pub high: Option<f64>,
     pub low: Option<f64>,
     pub wind: Option<f64>,
@@ -363,6 +366,7 @@ pub fn fetch_weather(lat: f64, lon: f64, timezone: String) -> Result<WeatherInfo
         temperature: w.temperature,
         feels_like: w.feels_like,
         condition: w.condition,
+        glyph: weather::weather_glyph(w.code, w.is_day).to_owned(),
         high: w.high,
         low: w.low,
         wind: w.wind,
@@ -375,6 +379,7 @@ pub fn fetch_weather(lat: f64, lon: f64, timezone: String) -> Result<WeatherInfo
                 hour_label: h.at.format("%-I %p").to_string(),
                 temp: h.temp,
                 code: h.code,
+                glyph: weather::weather_glyph(h.code, h.is_day).to_owned(),
                 precip_pct: h.precip_pct.unwrap_or(0),
             })
             .collect(),
@@ -387,6 +392,7 @@ pub fn fetch_weather(lat: f64, lon: f64, timezone: String) -> Result<WeatherInfo
                 high: d.high,
                 low: d.low,
                 code: d.code,
+                glyph: weather::weather_glyph(d.code, true).to_owned(),
                 precip_pct: d.precip_pct.unwrap_or(0),
             })
             .collect(),
@@ -492,6 +498,10 @@ impl PlexSession {
     pub fn recently_added(&self, limit: u32) -> Result<Vec<LibraryItem>, BridgeError> {
         let items = runtime()?.block_on(self.client.recently_added(limit))?;
         Ok(items.into_iter().map(to_library_item).collect())
+    }
+
+    pub fn recently_added_count(&self, since_epoch: i64) -> Result<u32, BridgeError> {
+        Ok(runtime()?.block_on(self.client.recently_added_count(since_epoch))?)
     }
 
     pub fn sections(&self) -> Result<Vec<LibrarySection>, BridgeError> {
@@ -609,6 +619,11 @@ impl PlexSession {
                 max_year: c.max_year,
             })
             .collect())
+    }
+
+    /// Watched titles in one collection. `collections` can't tell, because Plex leaves it out of the list.
+    pub fn collection_watched_count(&self, collection_key: String) -> Result<u32, BridgeError> {
+        Ok(runtime()?.block_on(self.client.collection_watched_count(&collection_key))?)
     }
 
     pub fn collection_items(&self, collection_key: String) -> Result<Vec<LibraryItem>, BridgeError> {
