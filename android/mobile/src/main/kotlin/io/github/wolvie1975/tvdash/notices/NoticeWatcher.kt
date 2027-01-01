@@ -148,10 +148,10 @@ class NoticeWatcher : NotificationListenerService() {
         val updated = NoticeCounts(
             connected = true,
             unreadTexts = messages.sumOf { messageCount(it.notification) },
-            latestTextSender = latestMsg?.notification?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
+            latestTextSender = latestMsg?.notification?.senderName(),
             latestTextTime = latestMsg?.postTime?.let(::formatTime),
             missedCalls = calls.sumOf { it.notification.number.coerceAtLeast(1) },
-            latestCaller = latestCall?.notification?.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
+            latestCaller = latestCall?.notification?.senderName(),
             latestCallTime = latestCall?.postTime?.let(::formatTime)
         )
 
@@ -198,6 +198,10 @@ class NoticeWatcher : NotificationListenerService() {
     private fun StatusBarNotification.isMessageNotice(): Boolean =
         isIndividualNotice() && (notification.category == Notification.CATEGORY_MESSAGE ||
             notification.extras.containsKey(Notification.EXTRA_MESSAGES))
+
+    /** Null when blank: Android can hide the sender of a text it thinks holds a one-time code. */
+    private fun Notification.senderName(): String? =
+        extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.takeIf { it.isNotBlank() }
 
     private fun messageCount(notification: Notification): Int {
         if (notification.number > 0) return notification.number

@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -42,6 +43,8 @@ import kotlin.math.roundToInt
 
 private val clockFmt = DateTimeFormatter.ofPattern("h:mm", Locale.US)
 private val dateFmt = DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.US)
+private val OnAccentSoft = Color(0xFFD8EBF5)
+private const val POSTER_FRACTION = 0.44f
 
 @UnstableApi
 @Composable
@@ -142,27 +145,7 @@ internal fun StartScreen(
             .padding(horizontal = Metro.Margin, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(Metro.Gap)
     ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top
-        ) {
-            Column {
-                MetroText(clock, size = 56, weight = FontWeight.Light)
-                MetroText(date.lowercase(Locale.ROOT), size = 15, color = Metro.Soft)
-                if (tvOffSecondsLeft != null) {
-                    Spacer(Modifier.height(4.dp))
-                    MetroText("TV is off · closing (${tvOffSecondsLeft}s)", size = 13, color = Metro.Advisory)
-                }
-            }
-            ExitButton(onExit)
-        }
-
-        error?.let { MetroText(it, size = 14, color = Metro.Advisory) }
-
-        Spacer(Modifier.height(4.dp))
-
-        // Big Resume tile
+        // The clock, date and power button share the big tile with what to resume.
         if (hero != null) {
             val isUnplugged = hero.id == unpluggedId && PlaybackService.isUnpluggedBadgeVisible(hero.id)
             val resumeMs = if (isUnplugged && PlaybackService.activeItem.value?.id == hero.id) {
@@ -172,83 +155,90 @@ internal fun StartScreen(
                 (resumeMs.toFloat() / it.toFloat()).coerceIn(0f, 1f)
             } ?: 0f
 
-            Box(
-                Modifier.fillMaxWidth()
-                    .height(176.dp)
-                    .background(Metro.AccentTile)
-                    .clickable(role = Role.Button) {
-                        if (isUnplugged && PlaybackService.activeItem.value?.id == hero.id) {
-                            PlaybackService.togglePlayPause()
-                        } else {
-                            onPlayContinue(hero)
-                        }
-                    }
-            ) {
-                Row(Modifier.fillMaxSize()) {
+            ClockTile(
+                clock = clock,
+                date = date,
+                tvOffSecondsLeft = tvOffSecondsLeft,
+                minHeight = 244.dp,
+                progress = progress,
+                poster = {
                     PosterImage(
                         session = session,
                         path = hero.poster,
-                        maxHeightPx = 360,
-                        modifier = Modifier.width(118.dp).fillMaxHeight()
+                        maxHeightPx = 720,
+                        modifier = Modifier.fillMaxSize()
                     )
-                    Column(
-                        Modifier.weight(1f).fillMaxHeight().padding(14.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            MetroText(
-                                if (isUnplugged) "unplugged · paused" else "resume",
-                                size = 12,
-                                color = if (isUnplugged) Metro.Advisory else Metro.Text,
-                                weight = FontWeight.SemiBold
-                            )
-                            MetroText(hero.title, size = 22, weight = FontWeight.Light, maxLines = 2)
-                            val sub = listOfNotNull(hero.subtitle, hero.episodeLabel).joinToString(" · ")
-                            if (sub.isNotBlank()) MetroText(sub, size = 13, color = Color(0xFFD8EBF5), maxLines = 1)
-                        }
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            MetroText(
-                                if (resumeMs > 0) formatTimeMs(resumeMs) else "start",
-                                size = 13,
-                                color = Color(0xFFD8EBF5)
-                            )
-                            Box(
-                                Modifier.clickable(role = Role.Button) { onOpenDetail(hero) }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            ) {
-                                MetroText("details", size = 12, color = Metro.Text, weight = FontWeight.SemiBold)
-                            }
-                        }
+                },
+                onClick = {
+                    if (isUnplugged && PlaybackService.activeItem.value?.id == hero.id) {
+                        PlaybackService.togglePlayPause()
+                    } else {
+                        onPlayContinue(hero)
                     }
+                },
+                onExit = onExit
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    MetroText(
+                        if (isUnplugged) "unplugged · paused" else "resume",
+                        size = 12,
+                        color = if (isUnplugged) Metro.Advisory else Metro.Text,
+                        weight = FontWeight.SemiBold
+                    )
+                    MetroText(hero.title, size = 22, weight = FontWeight.Light, maxLines = 2)
+                    val sub = listOfNotNull(hero.subtitle, hero.episodeLabel).joinToString(" · ")
+                    if (sub.isNotBlank()) MetroText(sub, size = 13, color = OnAccentSoft, maxLines = 1)
                 }
-                if (progress > 0f) {
-                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x44000000)))
-                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress).height(4.dp).background(Metro.Text))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MetroText(
+                        if (resumeMs > 0) formatTimeMs(resumeMs) else "start",
+                        size = 13,
+                        color = OnAccentSoft
+                    )
+                    Box(
+                        Modifier.clickable(role = Role.Button) { onOpenDetail(hero) }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        MetroText("details", size = 12, color = Metro.Text, weight = FontWeight.SemiBold)
+                    }
                 }
             }
         } else {
-            MetroTile(
-                title = if (busy) "loading…" else "continue watching",
-                subtitle = serverName ?: "Plex",
-                background = Metro.Tile,
-                modifier = Modifier.fillMaxWidth().height(120.dp),
-                onClick = onRefresh
-            )
+            ClockTile(
+                clock = clock,
+                date = date,
+                tvOffSecondsLeft = tvOffSecondsLeft,
+                minHeight = 176.dp,
+                onClick = onRefresh,
+                onExit = onExit
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    MetroText(
+                        if (busy) "loading…" else "continue watching",
+                        size = 20,
+                        weight = FontWeight.Light,
+                        maxLines = 1
+                    )
+                    MetroText(serverName ?: "Plex", size = 13, color = OnAccentSoft, maxLines = 1)
+                }
+            }
         }
+
+        error?.let { MetroText(it, size = 14, color = Metro.Advisory) }
 
         // Spec 8.2: Texts (#00756B) & missed calls (#333333) row directly under the big tile,
         // only shown while there is something new. If only one has items, it fills the row.
         if (notices.unreadTexts > 0 || notices.missedCalls > 0) {
             Row(Modifier.fillMaxWidth().height(86.dp), horizontalArrangement = Arrangement.spacedBy(Metro.Gap)) {
                 if (notices.unreadTexts > 0) {
-                    val subText = listOfNotNull(notices.latestTextSender, notices.latestTextTime).joinToString(" · ")
+                    val subText = listOfNotNull(notices.latestTextSender ?: "sender hidden", notices.latestTextTime).joinToString(" · ")
                     MetroTile(
                         title = "${notices.unreadTexts} text${if (notices.unreadTexts == 1) "" else "s"}",
-                        subtitle = subText.ifBlank { "tap to open Messages" },
+                        subtitle = subText,
                         subtitleColor = Color(0xFFD5F0EC),
                         background = Color(0xFF00756B),
                         modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -385,5 +375,65 @@ internal fun StartScreen(
         }
 
         Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** Start's big tile: clock, date and power button on top, [content] under the line. */
+@Composable
+internal fun ClockTile(
+    clock: String,
+    date: String,
+    tvOffSecondsLeft: Int?,
+    minHeight: Dp,
+    onClick: () -> Unit,
+    onExit: () -> Unit,
+    progress: Float = 0f,
+    poster: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Box(
+        Modifier.fillMaxWidth()
+            .background(Metro.AccentTile)
+            .clickable(role = Role.Button, onClick = onClick)
+    ) {
+        // The text sets the height, so large system fonts grow the tile and the poster follows.
+        if (poster != null) {
+            Box(Modifier.matchParentSize()) {
+                Box(Modifier.fillMaxWidth(POSTER_FRACTION).fillMaxHeight()) { poster() }
+            }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            if (poster != null) Spacer(Modifier.weight(POSTER_FRACTION))
+            Column(
+                Modifier.weight(1f - POSTER_FRACTION)
+                    .heightIn(min = minHeight)
+                    .padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    MetroText(
+                        clock,
+                        size = 48,
+                        weight = FontWeight.Light,
+                        maxLines = 1,
+                        modifier = Modifier.padding(end = 34.dp)
+                    )
+                    if (tvOffSecondsLeft != null) {
+                        MetroText("TV is off · closing (${tvOffSecondsLeft}s)", size = 13, color = Metro.Text, maxLines = 1)
+                    } else {
+                        MetroText(date.lowercase(Locale.ROOT), size = 14, color = OnAccentSoft, maxLines = 1)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x40FFFFFF)))
+                    Spacer(Modifier.height(8.dp))
+                }
+                content()
+            }
+        }
+        if (progress > 0f) {
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0x44000000)))
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress).height(4.dp).background(Metro.Text))
+        }
+        ExitButton(onExit, Modifier.align(Alignment.TopEnd), color = Metro.Text)
     }
 }
