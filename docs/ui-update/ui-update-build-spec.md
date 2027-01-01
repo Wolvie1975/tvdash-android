@@ -4,7 +4,7 @@ For the coding agent. Written 2026-12-31. Branch `Feature/ui-update`, from `deve
 
 **What you're building:** the new monitor UI for the Android app that is already built and working. One phone (Pixel 11, Android 17), plugged into a TV or monitor.
 
-- **The phone is just the engine.** While it's plugged in, everything Jason sees or uses is on the monitor, and the phone's own screen is black (7).
+- **The phone is just the engine.** While it's plugged in, everything Jason sees or uses is on the monitor, and the phone's own screen is black (7), except for its flip clock while the screensaver shows (5.11).
 - **A new look, Material** (4, 5): a dock on the left, and Home as a timeline of the evening. Light by day, dark after sunset. It replaces the Windows look in `tv/windows/`.
 - **tvdash becomes one normal Android window on the monitor** instead of a projected layer (2). This is unproven, so it's tested first (3, step A1).
 
@@ -88,7 +88,7 @@ Paths are under `android/mobile/src/main/kotlin/io/github/wolvie1975/tvdash/`.
 | `PlaybackService` | A Media3 `MediaSessionService`. **Owns the only ExoPlayer.** No screen creates or releases a player |
 | `DisplayWatcher` | Watches for the TV and holds one shared `StateFlow<TvState>` |
 | `TvActivity` | tvdash on the TV: **one normal activity, full screen**, in Android's desktop. Always there while connected, also behind Netflix |
-| `PhoneActivity` | Always on the phone. A **black screen** (7) when the TV is connected, else the **Metro** app |
+| `PhoneActivity` | Always on the phone. A **black screen** (7), or the flip clock (5.11), when the TV is connected, else the **Metro** app |
 
 **Opening it on the TV:**
 
@@ -200,7 +200,7 @@ Done when every page looks like its picture, and every title can be reached with
 | B4b | **Settings**, with every account changeable on the TV, weather by city or by the phone's location, and the Server page | 5.10 |
 | B4c | **Ticker over Plex**, with its settings page and preview. Then the test over streaming apps, not the feature itself | 5.12 |
 | B5 | The cards for texts and calls, and for the Leaf alarm once the ringing alarm is built. As of 2026-12-30 the app has only its "ring early" setting | 9.4, 9.6 |
-| B6 | **Opening and screensaver.** Then remove `tv/windows/`, the switch and Inter | 6, 5.11 |
+| B6 | **Opening.** The screensaver is built. Then remove `tv/windows/`, the switch and Inter | 6, 5.11 |
 
 ### Part C: the phone app
 
@@ -617,30 +617,32 @@ Ten pages on the left, 520 wide and 80 high every 92, each with one line on its 
 - **Ticker's preview**, as in v1: the real bar of 5.12, fitted to the page's width and running, with the newest live scores and headlines. Every change shows in it at once. With Ticker over Plex off it's dimmed to 40%. It fetches when the page opens and stops when it closes. Nothing yet: "Nothing to show yet".
 - **The phone keeps its own eight pages** ([build spec](../android/android-build-spec.md), 8.8), without Ticker and Server, with the same settings and stored values.
 
-### 5.11 Screensaver: windows trade places
+### 5.11 Screensaver: flip board and flip clock
 
-<img src="screens/tv-25-screensaver.png" width="480"> <img src="screens/tv-25-screensaver-moving.png" width="480">
+<img src="screens/tv-25-screensaver.png" width="480"> <img src="screens/tv-25-screensaver-moving.png" width="480"> <img src="screens/phone-15-flip-clock.png" width="360">
 
-Moving, with the trade after 2 seconds instead of 5 minutes: [`screensaver.mp4`](motion/screensaver.mp4).
+Moving, with the page turning after 3 seconds instead of a minute: [`screensaver.mp4`](motion/screensaver.mp4).
 
-Five shapes on black, radius 48, no title bars. The same by day and by night. Jason chose the movement earlier ([`screensavers.html`](../android/screensavers.html) shows it in the old colors). Jason approved the new colors on 2026-12-31. Backgrounds: large `box` of the dark look, Leaf `#1F5038`, weather `#24506B`, game `#5C4A22`, up next its own art under a dark wash.
+**Chosen by Jason on 2027-01-01.** It replaces the windows that traded places. `drawings/tv-25-screensaver.html` still shows those, so build from the pictures here. The monitor is a station board of the night ahead, and the phone under it is a flip clock. Built, in `saver/`.
 
-| Window | Size | Side A | Side B | Shows |
-|---|---|---|---|---|
-| Large | 860 × 650 | 90, 200 | 970, 240 | Date, clock 330, unread texts and missed calls as counts. None: the line is empty |
-| Small 1 | 400 × 320 | 1010, 190 | 90, 190 | Leaf: charge 110, target time, bar. Not charging: tonight's low |
-| Small 2 | 400 × 320 | 1430, 190 | 510, 190 | Weather: temperature 130, sky |
-| Small 3 | 400 × 320 | 1010, 540 | 90, 540 | A live game, changing every 30 seconds with more than one. None: the next game. None today: tomorrow's weather |
-| Small 4 | 400 × 320 | 1430, 540 | 510, 540 | Up next: title 48, episode and time left, bar. Nothing: the newest title |
+**The board:** 7 rows of 28 flaps on black, drawn in a 1440 × 810 space. Flaps are 42 × 88, `#1D1E20`, with Barlow Semi Condensed 600 at 58. The first 5 are when, the next 16 what, the last 7 a detail. When and detail take the row's color, what is always `#F2EFE6`. The flaps never move or change in number, only their letters.
 
-- **Every 5 minutes they swap sides**, in 1.8 seconds, `cubic-bezier(0.6, 0, 0.2, 1)`. The large one goes first and passes in front, the small ones follow 0.3 seconds apart.
-- In between, everything drifts by up to 14 px, slowly, to protect the TV. Dim to 60% from 10 PM to 6 AM, unless that's off in Settings › Display.
+| Page | Rows, top to bottom |
+|---|---|
+| Tonight | In order of time: the live game and its score (they take turns with more than one), the next game, when the Leaf is charged, rain or snow in the next 12 hours, the alarm. Then the first title to resume, and the phone's counts |
+| Later | The sky and temperature every 3 hours, four times. Then the newest title, the second title to resume, and the phone's counts |
+
+- **Every minute, as the phone's clock turns, the board turns to its other page.** Changed letters pass two others on the way, from the top left to the bottom right, in about 2 seconds. Numbers go straight across. New data turns only its own letters.
+- A row with nothing to say is left out, and a page with no rows is skipped.
+- Text is in capitals without accents. What doesn't fit is cut after a whole word if it can be.
+- **Counts only, never a name.** With Texts and calls on the TV off, there is no phone row.
+- **The phone:** the time on four flaps, the date and the temperature, in a 640 × 296 space. Android's bars are hidden while it shows.
+- The picture moves by up to 14 px each minute, to protect both screens. Dim to 60% from 10 PM to 6 AM, unless Dim at night is off.
 - **Starts** after the time set in Settings › Display (10 min; choices 5, 10, 20, 30, Off) without a key or mouse movement, on any page and in a paused video. Never while a video plays or a streaming app is on the TV.
-- **Any key or mouse movement closes it** and does nothing else. You're back where you were. Ignore mouse movement in the first second.
+- **Any key or mouse movement, or a tap on the phone, closes it on both** and does nothing else. You're back where you were. Ignore mouse movement in the first second.
 - **Texts, calls and the Leaf alarm** still open their card at the top right (9.4, 9.6), and its keys still work. They don't close it.
-- The phone stays black.
 - **A video playing in the corner** counts as playing.
-- It's a layer inside `TvActivity`, not Android's own screen saver.
+- It's a layer inside `TvActivity`, and on the phone inside `PhoneActivity`, not Android's own screen saver. `TvScreensaver.on` is shared by both.
 
 ### 5.12 News and sports ticker
 
@@ -917,7 +919,8 @@ Keep the last good lists and posters on the phone, so the TV and the phone app o
 ### 10.2 Chosen by Jason
 
 - Everything on the monitor, with the phone as just the engine. The Material dock on the left with the evening's timeline beside it, the counts of texts and missed calls in view, light and dark by the time of day.
-- **Every page in section 5 that has a picture, the opening and the screensaver, one at a time on 2026-12-31.** Don't redesign them.
+- **Every page in section 5 that has a picture, and the opening, one at a time on 2026-12-31.** Don't redesign them.
+- **The flip board screensaver, with the phone as its clock, on 2027-01-01**, in place of the one from 2026-12-31.
 - Less scrolling: a fixed amount on each page, and pages that turn.
 - Apps is only a launcher. Information has a texts and calls panel. The Library has three titles per group and a big picture.
 - In Sports the button only opens the app, as long as the box names the channel the game is on.

@@ -48,6 +48,7 @@ internal data class DreamState(
     val leaf: LeafNow? = null,
     val sports: TileDisplay? = null,
     val liveGame: ScoreboardGameInfo? = null,
+    val liveGames: List<ScoreboardGameInfo> = listOfNotNull(liveGame),
     val nextGame: ScoreboardGameInfo? = null,
     val nextGameAt: ZonedDateTime? = null,
     // Counts only. These can show over the lock screen, so there is no name here at all.
@@ -130,6 +131,21 @@ internal object DreamRules {
             end = dry?.let(at),
             startTemp = hourly[from].temp.roundToInt()
         )
+    }
+
+    /** The forecast's hours that haven't started yet, with when each one starts. */
+    fun hoursAhead(hourly: List<HourForecast>, now: ZonedDateTime, place: ZoneId): List<Pair<ZonedDateTime, HourForecast>> {
+        val first = firstHour(hourly, now, place) ?: return emptyList()
+        return hourly.mapIndexed { i, h -> first.plusHours(i.toLong()).withZoneSameInstant(now.zone) to h }
+            .filter { it.first.isAfter(now) }
+    }
+
+    /** The sky in a word or two, from the forecast's icon name. */
+    fun sky(glyph: String): String = when {
+        glyph.startsWith("clear") -> "clear"
+        glyph.startsWith("partly") -> "partly cloudy"
+        glyph == "fog" -> "fog"
+        else -> wetGlyphs[glyph] ?: "cloudy"
     }
 
     fun lowNext12h(hourly: List<HourForecast>, now: ZonedDateTime, place: ZoneId): Int? {

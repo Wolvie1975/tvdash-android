@@ -31,7 +31,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.util.UnstableApi
 import io.github.wolvie1975.tvdash.bridge.CollectionRecord
 import io.github.wolvie1975.tvdash.bridge.ContinueItem
@@ -49,6 +53,8 @@ import io.github.wolvie1975.tvdash.phone.PhoneActivity
 import io.github.wolvie1975.tvdash.phone.metro.BackdropImage
 import io.github.wolvie1975.tvdash.phone.metro.PosterImage
 import io.github.wolvie1975.tvdash.playback.PlaybackService
+import io.github.wolvie1975.tvdash.saver.FlipBoardSaver
+import io.github.wolvie1975.tvdash.saver.TvScreensaver
 import io.github.wolvie1975.tvdash.tv.windows.*
 import kotlinx.coroutines.delay
 import java.time.LocalTime
@@ -65,11 +71,14 @@ internal class TvKeyController {
     var onMoveDockFocus: ((Int) -> Unit)? = null
     var onConfirmDock: (() -> Unit)? = null
     var onOpenNotice: (() -> Unit)? = null
-    var onUserActivity: (() -> Unit)? = null
+    /** Any key, or the mouse moved or clicked. */
+    var onAnyInput: (() -> Unit)? = null
+    /** True when the key only woke the screen, so it must do nothing else. */
+    var onUserActivity: ((KeyEvent) -> Boolean)? = null
 
     fun handle(event: KeyEvent): Boolean {
         if (event.action != KeyEvent.ACTION_DOWN) return false
-        onUserActivity?.invoke()
+        if (onUserActivity?.invoke(event) == true) return true
         val hasVideo = PlaybackService.activeItem.value != null
         return when (event.keyCode) {
             KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
@@ -198,6 +207,11 @@ class TvActivity : ComponentActivity() {
         onPhone()
     }
 
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        keys.onAnyInput?.invoke()
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
         keys.handle(event) || super.dispatchKeyEvent(event)
 }
@@ -243,7 +257,7 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController, onQuit: () -> Un
     var dockVisible by remember { mutableStateOf(true) }
     var focusedDockIndex by remember { mutableIntStateOf(1) }
     var interactionTick by remember { mutableIntStateOf(0) }
-    var screensaverOpen by remember { mutableStateOf(false) }
+    var idleTick by remember { mutableIntStateOf(0) }
     var openingOpen by remember { mutableStateOf(false) }
     var openingPlayed by remember { mutableStateOf(false) }
     var clock by remember { mutableStateOf(LocalTime.now().format(tvClockFmt)) }
@@ -286,23 +300,48 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController, onQuit: () -> Un
     }
 
     // Idle TV screensaver timer (spec 5.11): never starts while video is playing.
-    LaunchedEffect(settings.screensaverMinutes, activeItem, playing, interactionTick, screensaverOpen) {
-        if (screensaverOpen || settings.screensaverMinutes <= 0 || (activeItem != null && playing)) return@LaunchedEffect
-        delay(settings.screensaverMinutes * 60_000L)
-        screensaverOpen = true
+    val videoPlaying = activeItem != null && playing
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(settings.screensaverMinutes, videoPlaying, interactionTick, idleTick, TvScreensaver.on) {
+        if (videoPlaying) TvScreensaver.on = false
+        if (TvScreensaver.on || settings.screensaverMinutes <= 0 || videoPlaying) return@LaunchedEffect
+        // Another app on the TV stops this screen, and the wait with it. It starts over on the way back.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            delay(settings.screensaverMinutes * 60_000L)
+            TvScreensaver.on = true
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { TvScreensaver.on = false }
+    DisposableEffect(Unit) { onDispose { TvScreensaver.on = false } }
+    val closeScreensaver: () -> Unit = {
+        TvScreensaver.on = false
+        interactionTick++
+    }
+
+    // The mouse starts the wait over too, at most once a second.
+    DisposableEffect(keys) {
+        var last = 0L
+        keys.onAnyInput = {
+            val at = android.os.SystemClock.uptimeMillis()
+            if (at - last >= 1_000L) {
+                last = at
+                idleTick++
+            }
+        }
+        onDispose { keys.onAnyInput = null }
     }
 
     // Keyboard routing.
     DisposableEffect(keys, activeItem, allSectionsOpen, dockVisible, focusedDockIndex) {
-        keys.onUserActivity = {
+        keys.onUserActivity = { event ->
             if (openingOpen) openingOpen = false
-            if (screensaverOpen) screensaverOpen = false
-            if (activeItem != null) {
-                dockVisible = true
-                interactionTick++
-            } else {
-                interactionTick++
-            }
+            // M opens the text or call on show, without closing the screensaver (spec 9.4).
+            val noticeKey = event.keyCode == KeyEvent.KEYCODE_M && NoticeWatcher.bannerEvent.value != null
+            val wakes = TvScreensaver.on && !noticeKey
+            if (wakes) TvScreensaver.on = false
+            if (activeItem != null && !noticeKey) dockVisible = true
+            interactionTick++
+            wakes
         }
         keys.onSeek = { delta ->
             if (!dockVisible) PlaybackService.seekBy(delta)
@@ -364,20 +403,24 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController, onQuit: () -> Un
     }
 
     if (activeItem != null) {
-        WindowsTvPlayer(
-            displayId = displayId,
-            clock = clock,
-            dockVisible = dockVisible,
-            interactionTick = interactionTick,
-            focusedDockIndex = focusedDockIndex,
-            onFocusDockIndex = { focusedDockIndex = it },
-            onInteract = {
-                dockVisible = true
-                interactionTick++
-            },
-            onHideDock = { dockVisible = false },
-            onClose = PlaybackService::stopPlayback
-        )
+        Box(Modifier.fillMaxSize()) {
+            WindowsTvPlayer(
+                displayId = displayId,
+                clock = clock,
+                dockVisible = dockVisible,
+                interactionTick = interactionTick,
+                focusedDockIndex = focusedDockIndex,
+                onFocusDockIndex = { focusedDockIndex = it },
+                onInteract = {
+                    dockVisible = true
+                    interactionTick++
+                },
+                onHideDock = { dockVisible = false },
+                onClose = PlaybackService::stopPlayback
+            )
+            // A paused video can sit long enough for the screensaver too.
+            if (TvScreensaver.on) FlipBoardSaver(titles, recentlyAdded.firstOrNull(), closeScreensaver)
+        }
         return
     }
 
@@ -545,7 +588,7 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController, onQuit: () -> Un
                                 serverName = serverName,
                                 focusedKey = focusedKey,
                                 onFocusKey = { focusedKey = it },
-                                onPreviewScreensaver = { screensaverOpen = true },
+                                onPreviewScreensaver = { TvScreensaver.on = true },
                                 onPreviewOpening = { openingOpen = true },
                                 onQuit = onQuit
                             )
@@ -608,15 +651,7 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController, onQuit: () -> Un
             }
 
             // Spec 5.11: TV idle screensaver layer inside TvActivity/TvPresentation.
-            if (screensaverOpen) {
-                WindowsScreensaverOverlay(
-                    upNext = titles.firstOrNull(),
-                    onDismiss = {
-                        screensaverOpen = false
-                        interactionTick++
-                    }
-                )
-            }
+            if (TvScreensaver.on) FlipBoardSaver(titles, recentlyAdded.firstOrNull(), closeScreensaver)
 
             // Spec 9.4: Non-focusable 5 s slide-in bar at top right when a text or call arrives.
             val activeBanner = banner

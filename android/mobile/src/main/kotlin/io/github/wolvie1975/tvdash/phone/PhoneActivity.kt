@@ -50,6 +50,8 @@ import io.github.wolvie1975.tvdash.display.TvState
 import io.github.wolvie1975.tvdash.display.openTvActivity
 import io.github.wolvie1975.tvdash.phone.metro.*
 import io.github.wolvie1975.tvdash.playback.PlaybackService
+import io.github.wolvie1975.tvdash.saver.FlipClockSaver
+import io.github.wolvie1975.tvdash.saver.TvScreensaver
 import io.github.wolvie1975.tvdash.under.UnderTvScreen
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -302,9 +304,12 @@ class PhoneActivity : ComponentActivity() {
             val underTv = connected != null && hasLocalAccess
             val showPlayer = !underTv && activeItem != null && !isUnpluggedPaused(activeItem!!.id)
 
+            // The phone turns into the clock under the TV's flip board while the screensaver is on (UI spec 5.11).
+            val flipClock = underTv && TvScreensaver.on
+
             // Keep the phone's system bars accessible while the TV is connected so the user can
             // freely pull down notifications, go Home, or switch apps without pausing the TV.
-            LaunchedEffect(underTv, showPlayer) {
+            LaunchedEffect(underTv, showPlayer, flipClock) {
                 requestedOrientation = when {
                     underTv -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                     showPlayer -> ActivityInfo.SCREEN_ORIENTATION_SENSOR
@@ -312,14 +317,16 @@ class PhoneActivity : ComponentActivity() {
                 }
                 if (underTv) {
                     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    setImmersiveBars(false)
+                    setImmersiveBars(flipClock)
                 } else {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     if (!showPlayer) setImmersiveBars(false)
                 }
             }
 
-            if (underTv && connected != null) {
+            if (flipClock) {
+                FlipClockSaver(onWake = { TvScreensaver.on = false })
+            } else if (underTv && connected != null) {
                 UnderTvScreen(
                     tvState = connected,
                     busy = model.busy,

@@ -35,38 +35,27 @@ private data class DreamLibrary(
     val newCount: Int = 0
 )
 
+/** The time, to the minute. It changes as the minute does, on every screen that uses it. */
+@Composable
+internal fun rememberMinute(): ZonedDateTime {
+    var now by remember { mutableStateOf(ZonedDateTime.now().truncatedTo(ChronoUnit.MINUTES)) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = ZonedDateTime.now().truncatedTo(ChronoUnit.MINUTES)
+            // Never more than a second, so a change of time zone or clock shows at once.
+            delay(minOf(1_000L, 60_000L - System.currentTimeMillis() % 60_000L))
+        }
+    }
+    return now
+}
+
 /** The chosen screen saver with live data. Used by [TvdashDreamService] and by the preview in Settings, which sets [night]. */
 @Composable
 internal fun DreamHost(style: DreamStyle, night: Boolean? = null, onNight: (Boolean) -> Unit = {}) {
     val context = LocalContext.current.applicationContext
-    val settings by AppSettings.state.collectAsState()
-    val weather by InfoStore.weather.collectAsState()
-    val leaf by InfoStore.leaf.collectAsState()
-    val today by SportsStore.today.collectAsState()
-    val notices by NoticeWatcher.counts.collectAsState()
-    var now by remember { mutableStateOf(ZonedDateTime.now().truncatedTo(ChronoUnit.MINUTES)) }
     var session by remember { mutableStateOf<PlexSession?>(null) }
     var library by remember { mutableStateOf(DreamLibrary()) }
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = ZonedDateTime.now().truncatedTo(ChronoUnit.MINUTES)
-            delay(1_000)
-        }
-    }
-    LaunchedEffect(Unit) {
-        while (true) {
-            InfoStore.refresh()
-            // The Leaf's percentage is worked out every minute. This only finds out when charging starts or ends.
-            delay(10 * 60_000L)
-        }
-    }
-    LaunchedEffect(settings.sportsDbUrl, settings.showSports) {
-        while (settings.showSports && settings.sportsDbUrl.isNotBlank()) {
-            SportsStore.refresh(0)
-            delay(if (SportsStore.today.value.liveCount > 0) TileCounts.SPORTS_LIVE_REFRESH_MS else TileCounts.SPORTS_IDLE_REFRESH_MS)
-        }
-    }
     LaunchedEffect(Unit) {
         while (true) {
             val loaded = withContext(Dispatchers.IO) {
@@ -86,7 +75,50 @@ internal fun DreamHost(style: DreamStyle, night: Boolean? = null, onNight: (Bool
         }
     }
 
-    val state = remember(now, settings, weather, leaf, today, notices, library, night) {
+    val live = rememberDreamState(night)
+    val state = remember(live, library) {
+        live.copy(
+            newInLibrary = TileCounts.formatCount(library.newCount),
+            resume = library.resume,
+            recent = library.recent
+        )
+    }
+    LaunchedEffect(state.night) { onNight(state.night) }
+
+    val large = style == DreamStyle.ART
+    val loadArt: suspend (DreamArt) -> ImageBitmap? = { art -> readArt(session, art, large) }
+    when (style) {
+        DreamStyle.TILES -> TilesDream(state, loadArt)
+        DreamStyle.ART -> ArtDream(state, loadArt)
+        DreamStyle.DIAL -> DialDream(state)
+    }
+}
+
+/** Weather, the Leaf, scores, counts and the alarm, kept fresh while it's on screen. The library is left empty. */
+@Composable
+internal fun rememberDreamState(night: Boolean?): DreamState {
+    val context = LocalContext.current.applicationContext
+    val settings by AppSettings.state.collectAsState()
+    val weather by InfoStore.weather.collectAsState()
+    val leaf by InfoStore.leaf.collectAsState()
+    val today by SportsStore.today.collectAsState()
+    val notices by NoticeWatcher.counts.collectAsState()
+    val now = rememberMinute()
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            InfoStore.refresh()
+            // The Leaf's percentage is worked out every minute. This only finds out when charging starts or ends.
+            delay(10 * 60_000L)
+        }
+    }
+    LaunchedEffect(settings.sportsDbUrl, settings.showSports) {
+        while (settings.showSports && settings.sportsDbUrl.isNotBlank()) {
+            SportsStore.refresh(0, todayOnly = true)
+            delay(if (SportsStore.today.value.liveCount > 0) TileCounts.SPORTS_LIVE_REFRESH_MS else TileCounts.SPORTS_IDLE_REFRESH_MS)
+        }
+    }
+    return remember(now, settings, weather, leaf, today, notices, night) {
         val w = weather
         val sports = if (!settings.showSports) null else TileCounts.sportsOnStart(
             hasAccount = settings.sportsDbUrl.isNotBlank(),
@@ -101,6 +133,7 @@ internal fun DreamHost(style: DreamStyle, night: Boolean? = null, onNight: (Bool
         // No number means no scores that can be trusted, so no game either.
         val games = if (sports?.count != null) today.games else emptyList()
         val next = DreamRules.nextGame(games, now)
+        val live = if (sports?.live == true) games.filter(SportsStore::isLive) else emptyList()
         DreamState(
             now = now,
             is24h = settings.timeFormat24h,
@@ -116,27 +149,16 @@ internal fun DreamHost(style: DreamStyle, night: Boolean? = null, onNight: (Bool
                 )
             },
             sports = sports,
-            liveGame = if (sports?.subtitle == "live now") games.firstOrNull(SportsStore::isLive) else null,
+            liveGame = live.firstOrNull(),
+            liveGames = live,
             nextGame = next?.first,
             nextGameAt = next?.second,
             texts = notices.unreadTexts,
             missedCalls = notices.missedCalls,
             alarmAt = context.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.triggerTime
                 ?.let { Instant.ofEpochMilli(it).atZone(now.zone) }?.takeIf { it.isAfter(now) },
-            newInLibrary = TileCounts.formatCount(library.newCount),
-            resume = library.resume,
-            recent = library.recent,
             night = night ?: DreamRules.isNight(now.toLocalTime())
         )
-    }
-    LaunchedEffect(state.night) { onNight(state.night) }
-
-    val large = style == DreamStyle.ART
-    val loadArt: suspend (DreamArt) -> ImageBitmap? = { art -> readArt(session, art, large) }
-    when (style) {
-        DreamStyle.TILES -> TilesDream(state, loadArt)
-        DreamStyle.ART -> ArtDream(state, loadArt)
-        DreamStyle.DIAL -> DialDream(state)
     }
 }
 
