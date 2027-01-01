@@ -19,8 +19,33 @@ import io.github.wolvie1975.tvdash.bridge.LibraryItem
 import io.github.wolvie1975.tvdash.bridge.LibrarySection
 import io.github.wolvie1975.tvdash.bridge.PlexSession
 import io.github.wolvie1975.tvdash.phone.metro.PosterImage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+
+/** Watched titles per collection id. A collection whose count couldn't be read is left out. */
+private suspend fun loadWatchedCounts(session: PlexSession, collections: List<CollectionRecord>): Map<String, UInt> =
+    coroutineScope {
+        val slots = Semaphore(4)
+        collections.map { col ->
+            async(Dispatchers.IO) {
+                slots.withPermit {
+                    try {
+                        col.id to session.collectionWatchedCount(col.id)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+            }
+        }.awaitAll().filterNotNull().toMap()
+    }
 
 @Composable
 internal fun WindowsCollectionsPage(
@@ -33,6 +58,7 @@ internal fun WindowsCollectionsPage(
 ) {
     val movieSection = sections.firstOrNull { it.kind == "movie" }
     var collections by remember(movieSection?.key) { mutableStateOf<List<CollectionRecord>>(emptyList()) }
+    var watchedCounts by remember(movieSection?.key) { mutableStateOf<Map<String, UInt>>(emptyMap()) }
     var loading by remember(movieSection?.key) { mutableStateOf(true) }
     var highlighted by remember(movieSection?.key) { mutableStateOf<CollectionRecord?>(null) }
 
@@ -46,12 +72,27 @@ internal fun WindowsCollectionsPage(
         if (session == null) return@LaunchedEffect
         loading = true
         val res = withContext(Dispatchers.IO) { runCatching { session.collections(sec.key) } }
+        var loaded: List<CollectionRecord> = emptyList()
         res.onSuccess { list ->
             val sorted = list.sortedBy { it.title.lowercase() }
+            loaded = sorted
             collections = sorted
-            highlighted = sorted.firstOrNull { it.watchedCount > 0u && it.watchedCount < it.itemCount } ?: sorted.firstOrNull()
+            highlighted = sorted.firstOrNull()
         }
         loading = false
+        if (loaded.isNotEmpty()) {
+            val counts = loadWatchedCounts(session, loaded)
+            watchedCounts = counts
+            val updated = loaded.map { col ->
+                val watched = counts[col.id]
+                if (watched != null) col.copy(watchedCount = watched) else col
+            }
+            collections = updated
+            val currentId = highlighted?.id
+            highlighted = updated.firstOrNull { it.id == currentId }
+                ?: updated.firstOrNull { it.watchedCount > 0u && it.watchedCount < it.itemCount }
+                ?: updated.firstOrNull()
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -66,8 +107,14 @@ internal fun WindowsCollectionsPage(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     WinText("Collections", size = 24, color = Color(0xFFF472B6), weight = FontWeight.SemiBold)
                     WinText(hero.title, size = heroTitleSize(hero.title, 76), weight = FontWeight.Bold, letterSpacingSp = -2.5f, maxLines = 2)
+                    val heroWatched = watchedCounts[hero.id]
+                    val watchedLabel = if (heroWatched != null) {
+                        "$heroWatched of ${hero.itemCount} watched"
+                    } else {
+                        "${hero.itemCount} titles"
+                    }
                     val meta = listOfNotNull(
-                        "${hero.watchedCount} of ${hero.itemCount} watched",
+                        watchedLabel,
                         if (hero.minYear != null && hero.maxYear != null) "${hero.minYear}–${hero.maxYear}" else null
                     ).joinToString(" · ")
                     WinText(meta, size = 24, color = Win.Sub)
@@ -102,7 +149,8 @@ internal fun WindowsCollectionsPage(
                 ) {
                     items(collections) { col ->
                         val k = "co:${col.id}"
-                        val p = if (col.itemCount > 0u) (col.watchedCount.toFloat() / col.itemCount.toFloat()).coerceIn(0f, 1f) else 0f
+                        val watched = watchedCounts[col.id]
+                        val p = if (watched != null && col.itemCount > 0u) (watched.toFloat() / col.itemCount.toFloat()).coerceIn(0f, 1f) else 0f
                         Box(
                             Modifier.fillMaxWidth()
                                 .height(72.dp)
@@ -132,8 +180,11 @@ internal fun WindowsCollectionsPage(
                                 ) {
                                     WinText(col.title, size = 16, weight = FontWeight.Medium)
                                     WinText(
-                                        if (col.itemCount > 0u && col.watchedCount >= col.itemCount) "✓"
-                                        else "${col.watchedCount} of ${col.itemCount}",
+                                        when {
+                                            watched == null -> "${col.itemCount} titles"
+                                            col.itemCount > 0u && watched >= col.itemCount -> "✓"
+                                            else -> "$watched of ${col.itemCount}"
+                                        },
                                         size = 14,
                                         color = Win.Muted
                                     )

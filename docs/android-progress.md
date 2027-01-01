@@ -67,12 +67,13 @@ Starting with **Part C (phone-only updates)**.
     - **TV player overlay fix (verified on Pixel + Vizio):** `TvScaledSurface` in `tv/windows/WindowsTheme.kt` always painted an opaque `Win.Bg` background over the `SurfaceView` even when `WindowsTvPlayer` passed `Color.Transparent`, hiding the video whenever the dock was visible; and `WindowsTvPlayer`'s 4 s auto-hide timer was a stub so the dock never hid. Added `backgroundColor` param to `TvScaledSurface` and wired `onHideDock` in `TvActivity.kt`.
   - **Direction change (2027-01-01):** Improve the existing Desktop/TV app (`tv/windows/`) instead of replacing it with the Material rewrite. Overarching goal: **make the phone part of the dual screen actually work better.**
   - **Polish queue (in order):**
-    1. **Player startup & controls (implemented, ready to test):** added `PlaybackService.isBuffering`, centered `BufferingIndicator` showing `"Loading…"` / `"Buffering…"` + stream mode (`Direct Play` / `Converting`), kept dock visible while buffering, and added Left/Right + Enter keyboard navigation across dock buttons in `WindowsPlayer.kt` / `TvActivity.kt`.
-    2. **TV Collections watched counts:** reuse `PlexSession::collection_watched_count`.
+    1. **Player startup & controls (committed `6d2e900`):** added `PlaybackService.isBuffering`, centered `BufferingIndicator` showing `"Loading…"` / `"Buffering…"` + stream mode (`Direct Play` / `Converting`), kept dock visible while buffering, and added Left/Right + Enter keyboard navigation across dock buttons in `WindowsPlayer.kt` / `TvActivity.kt`.
+    2. **TV Collections watched counts (verified on Pixel + Vizio, 2027-01-01):** `WindowsCollections.kt` now fetches `PlexSession::collectionWatchedCount` concurrently (`Semaphore(4)`), shows `"N titles"` until each count arrives, updates tiles/hero/detail `CollectionRecord`, and fixes progress bars.
     3. **Easier return to `tvdash`:** prompt `POST_NOTIFICATIONS` once (and optional corner floating pill).
     4. **Weather icons & visual polish:** reuse `ic_weather_*.xml` on `WindowsInformation.kt`.
     5. **Reliability & security:** Plex error/retry on TV and encrypted storage for the scores SQL password.
-  - **Next (resume here):** build/install and verify **item 1 (Player startup & controls)** on the Pixel + Vizio, then move to **item 2 (TV Collections watched counts)**.
+    6. **All Sections animation:** match v1's All Sections animation much more closely (`WindowsNav.kt`).
+  - **Next (resume here):** start **item 3 (Easier return to `tvdash`)**.
 
 **Milestone 14 (final milestone) is built and verified on the Pixel + TV.**
 Added:
