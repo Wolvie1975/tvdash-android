@@ -18,8 +18,20 @@ internal class PlexCredentials(context: Context) {
         check(preferences.edit().putString("client_id", it).commit())
     }
 
-    fun readToken(): String? {
-        val encoded = preferences.getString("account", null) ?: return null
+    fun readToken(): String? = readSecret("account")
+
+    fun saveToken(token: String) = saveSecret("account", token)
+
+    fun clearToken() = clearSecret("account")
+
+    fun readSportsPassword(): String? = readSecret("sports_password")
+
+    fun saveSportsPassword(password: String) = saveSecret("sports_password", password)
+
+    fun clearSportsPassword() = clearSecret("sports_password")
+
+    private fun readSecret(prefKey: String): String? {
+        val encoded = preferences.getString(prefKey, null) ?: return null
         val bytes = Base64.decode(encoded, Base64.NO_WRAP)
         require(bytes.size > IV_BYTES)
         val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -27,16 +39,16 @@ internal class PlexCredentials(context: Context) {
         return cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES).decodeToString()
     }
 
-    fun saveToken(token: String) {
+    private fun saveSecret(prefKey: String, value: String) {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key(create = true))
         check(cipher.iv.size == IV_BYTES)
-        val encrypted = cipher.iv + cipher.doFinal(token.encodeToByteArray())
-        check(preferences.edit().putString("account", Base64.encodeToString(encrypted, Base64.NO_WRAP)).commit())
+        val encrypted = cipher.iv + cipher.doFinal(value.encodeToByteArray())
+        check(preferences.edit().putString(prefKey, Base64.encodeToString(encrypted, Base64.NO_WRAP)).commit())
     }
 
-    fun clearToken() {
-        check(preferences.edit().remove("account").commit())
+    private fun clearSecret(prefKey: String) {
+        check(preferences.edit().remove(prefKey).commit())
     }
 
     private fun key(create: Boolean): SecretKey {

@@ -94,6 +94,15 @@ internal object AppSettings {
         if (initialized) return
         initialized = true
         val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val creds = PlexCredentials(context.applicationContext)
+        val legacySportsPassword = p.getString("sports_db_url", null)
+        if (!legacySportsPassword.isNullOrBlank()) {
+            runCatching { creds.saveSportsPassword(legacySportsPassword.trim()) }
+            p.edit().remove("sports_db_url").apply()
+        } else if (legacySportsPassword != null) {
+            p.edit().remove("sports_db_url").apply()
+        }
+        val sportsPassword = runCatching { creds.readSportsPassword() }.getOrNull().orEmpty()
         val defaultServices = setOf("yttv", "espn", "prime", "netflix", "appletv")
         _state.value = SettingsSnapshot(
             pictureSize = p.getString("picture_size", "Fit to TV") ?: "Fit to TV",
@@ -103,7 +112,7 @@ internal object AppSettings {
             textSize = p.getString("text_size", "Normal") ?: "Normal",
             leafAlarmLeadMinutes = p.getInt("leaf_alarm_lead_minutes", 0),
             weatherUnits = p.getString("weather_units", "F") ?: "F",
-            sportsDbUrl = p.getString("sports_db_url", "") ?: "",
+            sportsDbUrl = sportsPassword,
             disabledAppIds = p.getStringSet("disabled_app_ids", emptySet())?.toSet() ?: emptySet(),
             showSports = p.getBoolean("show_sports", true),
             showGamesTile = p.getBoolean("show_games_tile", true),
@@ -122,8 +131,17 @@ internal object AppSettings {
     }
 
     fun update(context: Context, transform: (SettingsSnapshot) -> SettingsSnapshot) {
-        val next = transform(_state.value)
+        val previous = _state.value
+        val next = transform(previous)
         _state.value = next
+        val creds = PlexCredentials(context.applicationContext)
+        if (next.sportsDbUrl != previous.sportsDbUrl) {
+            val trimmed = next.sportsDbUrl.trim()
+            runCatching {
+                if (trimmed.isEmpty()) creds.clearSportsPassword()
+                else creds.saveSportsPassword(trimmed)
+            }
+        }
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("picture_size", next.pictureSize)
             .putInt("screensaver_minutes", next.screensaverMinutes)
@@ -132,7 +150,7 @@ internal object AppSettings {
             .putString("text_size", next.textSize)
             .putInt("leaf_alarm_lead_minutes", next.leafAlarmLeadMinutes)
             .putString("weather_units", next.weatherUnits)
-            .putString("sports_db_url", next.sportsDbUrl)
+            .remove("sports_db_url")
             .putStringSet("disabled_app_ids", next.disabledAppIds)
             .putBoolean("show_sports", next.showSports)
             .putBoolean("show_games_tile", next.showGamesTile)

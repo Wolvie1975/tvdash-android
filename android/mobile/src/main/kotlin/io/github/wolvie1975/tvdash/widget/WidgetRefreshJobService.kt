@@ -70,10 +70,8 @@ class WidgetRefreshJobService : JobService() {
             .ifBlank { "https://616home.tailbf31bc.ts.net/dashboard/" }
             .trimEnd('/') + "/"
 
-        val settingsPrefs = ctx.getSharedPreferences("tvdash_settings", MODE_PRIVATE)
-        val sportsPassword = settingsPrefs.getString("sports_db_url", "")?.trim().orEmpty()
-
         val creds = PlexCredentials(ctx)
+        val sportsPassword = runCatching { creds.readSportsPassword() }.getOrNull()?.trim().orEmpty()
         val plexToken = runCatching { creds.readToken() }.getOrNull()
         val clientId = runCatching { creds.clientId() }.getOrNull()
 

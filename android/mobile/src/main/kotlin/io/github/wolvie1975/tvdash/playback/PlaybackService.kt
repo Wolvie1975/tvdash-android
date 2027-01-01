@@ -107,12 +107,15 @@ class PlaybackService : MediaSessionService() {
         /** Shared Plex catalog snapshot so TvActivity and UnderTvScreen show the same list. */
         val plexSession = MutableStateFlow<PlexSession?>(null)
         val serverName = MutableStateFlow<String?>(null)
+        val plexBusy = MutableStateFlow(false)
+        val plexError = MutableStateFlow<String?>(null)
         val titles = MutableStateFlow<List<ContinueItem>>(emptyList())
         val sections = MutableStateFlow<List<LibrarySection>>(emptyList())
         val recentlyAdded = MutableStateFlow<List<LibraryItem>>(emptyList())
         var onRequestPlay: ((ContinueItem) -> Unit)? = null
         var onRequestPlayAt: ((ContinueItem, Long) -> Unit)? = null
         var onFallbackToHls: ((ContinueItem, Long) -> Unit)? = null
+        var onRequestRetry: (() -> Unit)? = null
 
         fun isUnpluggedBadgeVisible(itemId: String): Boolean {
             if (_unpluggedPausedItemId.value != itemId) return false

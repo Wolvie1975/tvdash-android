@@ -31,6 +31,7 @@ import io.github.wolvie1975.tvdash.data.StreamingApp
 import io.github.wolvie1975.tvdash.data.StreamingApps
 import io.github.wolvie1975.tvdash.phone.metro.BackdropImage
 import io.github.wolvie1975.tvdash.phone.metro.PosterImage
+import io.github.wolvie1975.tvdash.playback.PlaybackService
 
 @Composable
 internal fun WindowsHomePage(
@@ -55,19 +56,45 @@ internal fun WindowsHomePage(
 
     Box(Modifier.fillMaxSize()) {
         if (hero == null) {
+            val plexBusy by PlaybackService.plexBusy.collectAsStateWithLifecycle()
+            val plexError by PlaybackService.plexError.collectAsStateWithLifecycle()
+            val heading = when {
+                session != null -> "Nothing to continue"
+                plexBusy -> "Connecting to Plex…"
+                plexError != null -> "Couldn't reach Plex"
+                else -> "Connect to Plex"
+            }
+            val sub = when {
+                session != null -> serverName ?: "Open Library to pick something to watch"
+                plexBusy -> "Checking your server and Continue Watching…"
+                plexError != null -> plexError!!
+                else -> "Sign in on the phone or press Retry if you're already signed in."
+            }
             Column(
                 Modifier.align(Alignment.CenterStart).padding(start = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                WinText("Nothing to continue", size = 64, weight = FontWeight.Bold, letterSpacingSp = -2.5f)
-                WinText(serverName ?: "Connect to Plex on the phone", size = 26, color = Win.Sub)
-                WinHeroButton(
-                    label = "Open Library",
-                    primary = true,
-                    focused = focusedKey == "btn:resume",
-                    onFocus = { onFocusKey("btn:resume") },
-                    onClick = onOpenLibrary
-                )
+                WinText(heading, size = 64, weight = FontWeight.Bold, letterSpacingSp = -2.5f)
+                WinText(sub, size = 26, color = if (plexError != null && session == null) Color(0xFFFF9A9D) else Win.Sub)
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (session != null) {
+                        WinHeroButton(
+                            label = "Open Library",
+                            primary = true,
+                            focused = focusedKey == "btn:resume",
+                            onFocus = { onFocusKey("btn:resume") },
+                            onClick = onOpenLibrary
+                        )
+                    } else if (!plexBusy) {
+                        WinHeroButton(
+                            label = "Retry",
+                            primary = true,
+                            focused = focusedKey == "btn:resume",
+                            onFocus = { onFocusKey("btn:resume") },
+                            onClick = { PlaybackService.onRequestRetry?.invoke() }
+                        )
+                    }
+                }
             }
         } else {
             val resumeMs = hero.resumeMs.toLong()

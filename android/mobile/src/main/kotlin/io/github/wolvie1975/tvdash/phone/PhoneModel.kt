@@ -79,6 +79,7 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
         PlaybackService.onRequestPlay = { item -> play(item) }
         PlaybackService.onRequestPlayAt = { item, pos -> playAt(item, pos) }
         PlaybackService.onFallbackToHls = { item, pos -> openTitle(item, pos, forceTranscode = true) }
+        PlaybackService.onRequestRetry = { retry() }
     }
 
     fun setNetworkAccess(allowed: Boolean) {
@@ -174,9 +175,11 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
         }
         operationId++
         busy = false
+        PlaybackService.plexBusy.value = false
         PlaybackService.stopPlayback()
         PlaybackService.clearError()
         error = null
+        PlaybackService.plexError.value = null
     }
 
     fun resumePosition(item: ContinueItem): Long =
@@ -250,6 +253,8 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
         val id = ++operationId
         error = null
         busy = true
+        PlaybackService.plexError.value = null
+        PlaybackService.plexBusy.value = true
         operation = viewModelScope.launch {
             try {
                 block()
@@ -257,11 +262,15 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
                 throw cancelled
             } catch (ex: Exception) {
                 Log.w("tvdash-plex", "operation failed: ${ex.javaClass.simpleName}: ${ex.message}")
-                if (id == operationId) error = failure
+                if (id == operationId) {
+                    error = failure
+                    PlaybackService.plexError.value = failure
+                }
             } finally {
                 if (id == operationId) {
                     signInCode = null
                     busy = false
+                    PlaybackService.plexBusy.value = false
                 }
             }
         }
@@ -271,6 +280,7 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
         PlaybackService.onRequestPlay = null
         PlaybackService.onRequestPlayAt = null
         PlaybackService.onFallbackToHls = null
+        PlaybackService.onRequestRetry = null
         super.onCleared()
     }
 
