@@ -6,7 +6,9 @@ import java.time.format.DateTimeFormatter
 internal data class TileDisplay(
     val count: String?,
     val subtitle: String,
-    val contentDescription: String
+    val contentDescription: String,
+    /** Games are on right now, so Start moves the tile up. */
+    val live: Boolean = false
 )
 
 internal object TileCounts {
@@ -48,7 +50,7 @@ internal object TileCounts {
         return when {
             effectiveLive > 0 -> {
                 val c = formatCount(effectiveLive)
-                TileDisplay(c, "live now", "Sports, $c live now")
+                TileDisplay(c, "live now", "Sports, $c live now", live = true)
             }
             todayCount > 0 -> {
                 val c = formatCount(todayCount)

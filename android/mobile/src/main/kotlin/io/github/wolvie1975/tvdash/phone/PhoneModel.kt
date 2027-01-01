@@ -135,6 +135,7 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
         PlaybackService.serverName.value = null
         PlaybackService.titles.value = emptyList()
         PlaybackService.sections.value = emptyList()
+        PlaybackService.recentlyAdded.value = emptyList()
         resumeOverrides.clear()
     }
 
@@ -193,9 +194,13 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
         }
         viewModelScope.launch {
             val sinceEpoch = (now / 1000L) - TileCounts.SEVEN_DAYS_SECS
-            val count = withContext(Dispatchers.IO) {
-                runCatching { connected.recentlyAddedCount(sinceEpoch) }.getOrNull()
-            } ?: return@launch
+            val (count, added) = withContext(Dispatchers.IO) {
+                val count = runCatching { connected.recentlyAddedCount(sinceEpoch) }.getOrNull()
+                count to runCatching { connected.recentlyAdded(2u) }.getOrNull()
+            }
+            if (session !== connected) return@launch
+            if (added != null) PlaybackService.recentlyAdded.value = added
+            if (count == null) return@launch
             val value = count.toInt().coerceAtLeast(0)
             libraryNewCount = value
             lastLibraryCountFetchMs = now
