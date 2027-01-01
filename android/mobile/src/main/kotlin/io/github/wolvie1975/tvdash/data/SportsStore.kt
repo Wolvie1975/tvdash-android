@@ -44,7 +44,8 @@ internal object SportsStore {
     val liveCount: Int
         get() = _games.value.count(::isLive)
 
-    suspend fun refresh(dayOffset: Int = 0) {
+    /** [todayOnly] leaves the list a Sports page is showing alone, in case it's on another day. */
+    suspend fun refresh(dayOffset: Int = 0, todayOnly: Boolean = false) {
         val password = AppSettings.state.value.sportsDbUrl.trim()
         if (password.isEmpty()) {
             _games.value = emptyList()
@@ -59,7 +60,7 @@ internal object SportsStore {
             runCatching { fetchScoreboardGames(password, dayIso) }
         }
         res.onSuccess { list ->
-            _games.value = list
+            if (!todayOnly) _games.value = list
             if (dayOffset == 0) {
                 _today.value = TodaySportsState(
                     games = list,

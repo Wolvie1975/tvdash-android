@@ -76,7 +76,8 @@ Starting with **Part C (phone-only updates)**.
        - Exposed `PlaybackService.plexBusy`, `plexError`, and `onRequestRetry` from `PhoneModel`, and updated `WindowsHome.kt` to show connecting/error status and a focusable **Retry** button directly on the TV when Plex isn't connected.
     6. **All Sections grid & animation (committed `eb7d976`, verified on Pixel + Vizio, 2027-01-01):** replaced the empty icon cards with v1-style 4-over-3 live mini-previews (`WindowsAllSections.kt`) over the dimmed backdrop, with centered titles + live subtitles (`Home`, `Apps`, `Information`, `Library`, `Collections`, `Sports`, `Settings`), thick white focus ring + `1.04×` scale animation, and smooth open/close fade+scale transition in `TvActivity.kt`.
     7. **Accessible under-TV phone (verified on Pixel + Vizio, 2027-01-01):** kept system bars visible (`setImmersiveBars(false)` + `systemBarsPadding()`) while connected so the phone stays freely usable without pausing the TV, added companion remote controls (**-10s / Play-Pause / +30s / Stop / TV**) on tap in `UnderTvScreen.kt`, added weather icon, and switched the Leaf card to `WidgetTileRules.estimateLeafPct`.
-  - **Next (resume here):** all planned polish items (1–7) are complete and committed on `Feature/ui-update`. Ready for Jason's next feature or `git push`.
+    8. **Flip board screensaver (built, not tested on the Pixel + Vizio yet):** the TV's trading windows are replaced by a station board, and the phone under it turns into a flip clock (`saver/`, UI spec 5.11). The mouse now restarts the idle wait, a key that closes the screensaver does nothing else, it also shows over a paused video, and it stays off while another app is on the TV.
+  - **Next (resume here):** items 1–7 are complete on `Feature/ui-update`. Item 8 needs Jason's check on the Pixel + Vizio.
 
 **Milestone 14 (final milestone) is built and verified on the Pixel + TV.**
 Added:

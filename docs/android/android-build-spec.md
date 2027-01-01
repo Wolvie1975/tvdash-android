@@ -495,6 +495,8 @@ The same pages as v1's Settings in the Windows look, with Android's own settings
 
 ### 5.11 Screensaver: windows trade places
 
+**Replaced on 2027-01-01** by the flip board in 5.11 of the [UI update spec](../ui-update/ui-update-build-spec.md). Kept for background.
+
 <img src="screens/tv-30-screensaver.png" width="720">
 
 The same windows as the phone under the TV (7), on `#070B16`. **Moving version, sped up:** [`screensavers.html`](screensavers.html).

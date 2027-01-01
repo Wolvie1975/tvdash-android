@@ -200,12 +200,12 @@ internal fun WindowsSettingsPage(
                                 focusedKey == "row:res", { onFocusKey("row:res") }) {
                                 AppSettings.openDisplaySettings(context)
                             }
-                            SettingsChoiceRow("Screensaver", "Idle time before windows trade places",
+                            SettingsChoiceRow("Screensaver", "Idle time before the flip board starts",
                                 AppSettings.screensaverLabel(settings.screensaverMinutes),
                                 focusedKey == "row:ss", { onFocusKey("row:ss") }) {
                                 AppSettings.update(context) { it.copy(screensaverMinutes = AppSettings.cycle(AppSettings.screensaverChoices, it.screensaverMinutes)) }
                             }
-                            SettingsChoiceRow("Preview screensaver", "Show windows trade places right now",
+                            SettingsChoiceRow("Preview screensaver", "Show the flip board and the phone's clock now",
                                 "Preview",
                                 focusedKey == "row:ss_prev", { onFocusKey("row:ss_prev") }) {
                                 onPreviewScreensaver()
