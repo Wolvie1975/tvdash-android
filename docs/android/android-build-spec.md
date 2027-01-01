@@ -660,6 +660,7 @@ Jason picked the look from the two pictures. The rows without a picture are sugg
 | <img src="screens/phone-05-library.png" width="200"> | <img src="screens/phone-06-browse-all.png" width="200"> | <img src="screens/phone-07-letters.png" width="200"> | <img src="screens/phone-08-letter-open.png" width="200"> |
 
 - **movies** and **tv series** open Browse all: 10 random picks, A–Z, new every visit.
+- **collections** opens the movie collections. There is no tile for TV collections (Jason, 2026-12-31).
 - The blue **all** tile opens the letters. Empty letters are grey.
 
 ### 8.4 Movie, show and season
