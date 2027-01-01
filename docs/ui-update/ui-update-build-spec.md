@@ -212,6 +212,7 @@ Separate from A and B, and needs no monitor. **It can be built first.** Done whe
 | C2 | **Weather icons** on Information and on Start's information tile | 11.3, 11.4 |
 | C3 | **The widget**: the new row of three, and its own refresh | 11.5, 11.6 |
 | C4 | **The phone's screen saver**: three to choose from | 11.7 |
+| C5 | **Start's new layout**: clock inside the resume tile, a row for what's on now, posters | 11.8 |
 
 ### Building and installing
 
@@ -934,7 +935,7 @@ One click after plugging in when Android won't let tvdash open by itself (2.1). 
 
 ## 11. The phone app: counts and weather icons
 
-The phone **unplugged**. The look stays Metro (`phone/metro/MetroStyle.kt`), and every tile keeps its place, size, color and tap. 1 px in the pictures' drawing is 1 dp.
+The phone **unplugged**. The look stays Metro (`phone/metro/MetroStyle.kt`), and every tile keeps its place, size, color and tap, except on Start, where 11.8 replaces the layout (2027-01-01). 1 px in the pictures' drawing is 1 dp.
 
 ### 11.1 Start screen: the counts
 
@@ -1084,3 +1085,21 @@ The pictures use sample numbers and drawn artwork.
 - **Texts and calls are counts only, never a name.** It can show over the lock screen.
 - Refresh: weather and the Leaf every 10 minutes, scores every minute with a live game and otherwise every 10, Plex every 30 (every 5 after a failure). It works with tvdash closed.
 - Text is fitted to the screen and doesn't follow Android's font size.
+
+### 11.8 Start's layout
+
+<img src="screens/phone-14-start-layout.png" width="520">
+
+Left: games on and a text waiting. Right: a quiet day. The gray block in the library tile is where the newest title's poster goes, and a title shows until its poster loads. Replaces Start's layout in 11.1; the counts' rules in 11.1 and 11.2 stay.
+
+| Row, top to bottom | What's in it |
+|---|---|
+| **Resume**, at least 244 high | The poster, then the clock, date and power button, a thin line, and the title to resume. "TV is off · closing" takes the date's place. With nothing to resume: 176 high, no poster |
+| **On now**, 88 | Live games, unread texts, missed calls. Gone when there are none. With all three, sports gets a row of its own |
+| **Continue watching**, 170 | Every other title as a poster, scrolling sideways |
+| **Library and information**, 120 | Library has its count and the newest title's poster |
+| **Apps, sports, settings**, 100 | Sports is here only when no game is live. Settings is a gear, 64 wide |
+
+- The sports tile still follows Settings › Sports › Show games tile, in both places.
+- **Texts with no sender:** Android can hide the sender of a text it thinks holds a one-time code. The tile says `sender hidden` and the time.
+- The clock and the library count don't grow with the system font size. Everything else does.

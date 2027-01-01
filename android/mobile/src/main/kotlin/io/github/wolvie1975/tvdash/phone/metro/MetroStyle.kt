@@ -110,7 +110,7 @@ internal fun MetroHeader(
 }
 
 @Composable
-internal fun ExitButton(onExit: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ExitButton(onExit: () -> Unit, modifier: Modifier = Modifier, color: Color = Metro.Soft) {
     Box(
         modifier.size(48.dp).clickable(role = Role.Button, onClick = onExit),
         contentAlignment = Alignment.Center
@@ -119,7 +119,7 @@ internal fun ExitButton(onExit: () -> Unit, modifier: Modifier = Modifier) {
             val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
             val pad = 1.dp.toPx()
             drawArc(
-                color = Metro.Soft,
+                color = color,
                 startAngle = -55f,
                 sweepAngle = 290f,
                 useCenter = false,
@@ -128,7 +128,7 @@ internal fun ExitButton(onExit: () -> Unit, modifier: Modifier = Modifier) {
                 style = stroke
             )
             drawLine(
-                color = Metro.Soft,
+                color = color,
                 start = Offset(size.width / 2f, pad),
                 end = Offset(size.width / 2f, size.height * 0.48f),
                 strokeWidth = 2.dp.toPx(),
@@ -176,6 +176,7 @@ internal fun MetroTile(
     title: String,
     subtitle: String? = null,
     count: String? = null,
+    countSize: Int = 44,
     contentDescription: String? = null,
     subtitleColor: Color = Color.Unspecified,
     subtitleEndPadding: Dp = 0.dp,
@@ -201,7 +202,7 @@ internal fun MetroTile(
         if (!count.isNullOrBlank()) {
             MetroText(
                 text = count,
-                size = 44,
+                size = countSize,
                 weight = FontWeight.Light,
                 color = Metro.Text,
                 maxLines = 1,
@@ -217,7 +218,7 @@ internal fun MetroTile(
                 size = 20,
                 weight = FontWeight.Light,
                 maxLines = 2,
-                modifier = if (!count.isNullOrBlank()) Modifier.padding(end = 56.dp) else Modifier
+                modifier = if (!count.isNullOrBlank()) Modifier.padding(end = (56 * countSize / 44).dp) else Modifier
             )
             if (!subtitle.isNullOrBlank()) {
                 MetroText(
