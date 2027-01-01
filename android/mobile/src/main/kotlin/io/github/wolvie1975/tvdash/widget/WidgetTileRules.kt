@@ -2,6 +2,11 @@ package io.github.wolvie1975.tvdash.widget
 
 import io.github.wolvie1975.tvdash.data.TileCounts
 import io.github.wolvie1975.tvdash.data.WeatherIcons
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 internal data class WidgetTileContent(
     val number: String?,
@@ -17,6 +22,41 @@ internal object WidgetTileRules {
 
     /** Minimum widget width (dp) below which a long temperature (-12° / 100°) could crowd the icon. */
     const val ICON_MIN_WIDGET_WIDTH_DP = 260
+
+    /** Widget height (dp) from which the tall layout has room for the clock and alarm row. */
+    const val CLOCK_ROW_MIN_HEIGHT_DP = 470
+
+    /** Minimum widget width (dp) for the alarm's time and its icon to fit side by side. */
+    const val ALARM_ICON_MIN_WIDGET_WIDTH_DP = 360
+
+    /** Next alarm: "7:00" over "Friday AM". Further out than the weekday is clear: "Jan 9 AM". */
+    fun resolveAlarm(
+        triggerAtMs: Long?,
+        nowMs: Long,
+        zone: ZoneId,
+        locale: Locale,
+        is24Hour: Boolean,
+        showIcon: Boolean
+    ): WidgetTileContent {
+        if (triggerAtMs == null || triggerAtMs <= nowMs) {
+            return WidgetTileContent(number = null, label = "no alarm")
+        }
+        val at = Instant.ofEpochMilli(triggerAtMs).atZone(zone)
+        val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+        val daysAway = ChronoUnit.DAYS.between(today, at.toLocalDate())
+        val dayPattern = when {
+            daysAway >= 7 -> "MMM d"
+            showIcon -> "EEEE"
+            else -> "EEE"
+        }
+        val labelPattern = if (is24Hour) dayPattern else "$dayPattern a"
+        val label = at.format(DateTimeFormatter.ofPattern(labelPattern, locale))
+        return WidgetTileContent(
+            number = at.format(DateTimeFormatter.ofPattern(if (is24Hour) "H:mm" else "h:mm", locale)),
+            // Without the icon, the words have to say what the time is.
+            label = if (showIcon) label else "$label alarm"
+        )
+    }
 
     fun estimateLeafPct(
         startPct: Int,

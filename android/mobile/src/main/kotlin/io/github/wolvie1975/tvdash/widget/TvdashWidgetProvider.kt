@@ -1,5 +1,6 @@
 package io.github.wolvie1975.tvdash.widget
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
@@ -8,8 +9,13 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Bundle
+import android.provider.AlarmClock
+import android.text.format.DateFormat
+import android.util.SizeF
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import androidx.compose.ui.graphics.toArgb
@@ -19,6 +25,8 @@ import io.github.wolvie1975.tvdash.data.TileCounts
 import io.github.wolvie1975.tvdash.data.WeatherIcons
 import io.github.wolvie1975.tvdash.phone.PhoneActivity
 import java.io.File
+import java.time.ZoneId
+import java.util.Locale
 
 internal data class WidgetSnapshot(
     val signedIn: Boolean = false,
@@ -96,6 +104,16 @@ internal object TvdashWidgetStore {
 }
 
 class TvdashWidgetProvider : AppWidgetProvider() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            // Android sends these even when tvdash is closed. TIME_SET covers 12/24-hour changes too.
+            AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED -> refreshAll(context)
+            else -> super.onReceive(context, intent)
+        }
+    }
+
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
         scheduleRefreshJob(context)
@@ -170,6 +188,40 @@ class TvdashWidgetProvider : AppWidgetProvider() {
             val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 280)
             val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 160)
             val tall = minHeight >= 250
+            val background = loadBackground(context, tall)
+
+            val views = if (tall) {
+                // The launcher picks the biggest one that fits, so the clock row needs the real height.
+                val width = minWidth.coerceAtMost(250).toFloat()
+                RemoteViews(
+                    mapOf(
+                        SizeF(width, 1f) to buildViews(context, minWidth, true, false, background),
+                        SizeF(width, WidgetTileRules.CLOCK_ROW_MIN_HEIGHT_DP.toFloat()) to
+                            buildViews(context, minWidth, true, true, background)
+                    )
+                )
+            } else {
+                buildViews(context, minWidth, false, false, background)
+            }
+            manager.updateAppWidget(widgetId, views)
+        }
+
+        private fun loadBackground(context: Context, tall: Boolean): Bitmap? {
+            val bgFile = File(context.filesDir, "widget_bg.jpg")
+            if (!bgFile.isFile) return null
+            val bmp = runCatching { BitmapFactory.decodeFile(bgFile.absolutePath) }.getOrNull() ?: return null
+            val targetRatio = if (tall) 0.56f else 0.42f
+            val cropH = (bmp.width * targetRatio).toInt().coerceIn(1, bmp.height)
+            return if (cropH < bmp.height) Bitmap.createBitmap(bmp, 0, 0, bmp.width, cropH) else bmp
+        }
+
+        private fun buildViews(
+            context: Context,
+            minWidth: Int,
+            tall: Boolean,
+            clockRow: Boolean,
+            background: Bitmap?
+        ): RemoteViews {
             val layoutId = if (tall) R.layout.widget_tall else R.layout.widget_wide
 
             val snap = TvdashWidgetStore.load(context)
@@ -188,18 +240,10 @@ class TvdashWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.widget_title, snap.upNextTitle.ifBlank { "tvdash" })
                 views.setTextViewText(R.id.widget_meta, snap.upNextMeta.ifBlank { "Tap to resume" })
             }
-            val bgFile = File(context.filesDir, "widget_bg.jpg")
-            if (snap.signedIn && bgFile.isFile) {
-                val bmp = runCatching { BitmapFactory.decodeFile(bgFile.absolutePath) }.getOrNull()
-                if (bmp != null) {
-                    val targetRatio = if (tall) 0.56f else 0.42f
-                    val cropH = (bmp.width * targetRatio).toInt().coerceIn(1, bmp.height)
-                    val cropped = if (cropH < bmp.height) {
-                        android.graphics.Bitmap.createBitmap(bmp, 0, 0, bmp.width, cropH)
-                    } else bmp
-                    views.setImageViewBitmap(R.id.widget_bg_image, cropped)
-                }
+            if (snap.signedIn && background != null) {
+                views.setImageViewBitmap(R.id.widget_bg_image, background)
             }
+            if (clockRow) bindClockRow(context, views, minWidth, nowMs)
 
             // Info tile
             bindTile(views, R.id.widget_info_number, R.id.widget_info_label, infoTile)
@@ -254,7 +298,35 @@ class TvdashWidgetProvider : AppWidgetProvider() {
                 }
             }
 
-            manager.updateAppWidget(widgetId, views)
+            return views
+        }
+
+        private fun bindClockRow(context: Context, views: RemoteViews, minWidth: Int, nowMs: Long) {
+            views.setViewVisibility(R.id.widget_clock_row, View.VISIBLE)
+            val next = context.getSystemService(AlarmManager::class.java)?.nextAlarmClock
+            val showIcon = minWidth >= WidgetTileRules.ALARM_ICON_MIN_WIDGET_WIDTH_DP
+            val tile = WidgetTileRules.resolveAlarm(
+                triggerAtMs = next?.triggerTime,
+                nowMs = nowMs,
+                zone = ZoneId.systemDefault(),
+                locale = Locale.getDefault(),
+                is24Hour = DateFormat.is24HourFormat(context),
+                showIcon = showIcon
+            )
+            bindTile(views, R.id.widget_alarm_number, R.id.widget_alarm_label, tile)
+            // "10:30" is a digit wider than "7:00" and would run into the icon at full size.
+            val numberSp = if ((tile.number?.length ?: 0) >= 5) 26f else 34f
+            views.setTextViewTextSize(R.id.widget_alarm_number, TypedValue.COMPLEX_UNIT_SP, numberSp)
+            views.setViewVisibility(R.id.widget_alarm_icon, if (showIcon) View.VISIBLE else View.GONE)
+
+            val showAlarms = PendingIntent.getActivity(
+                context, 6,
+                Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_clock_tile, showAlarms)
+            // The app that set the alarm says what to open for it.
+            views.setOnClickPendingIntent(R.id.widget_alarm_tile, next?.showIntent ?: showAlarms)
         }
 
         private fun bindTile(views: RemoteViews, numberId: Int, labelId: Int, tile: WidgetTileContent) {
