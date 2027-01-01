@@ -643,6 +643,19 @@ impl PlexClient {
         Ok((Self::items(meta), watched_keys))
     }
 
+    /// How many titles in a collection are watched. Plex's collection list only has the total, so this reads the
+    /// collection's titles. A show counts once every episode is watched.
+    pub async fn collection_watched_count(&self, collection_key: &str) -> Result<u32> {
+        let meta = self
+            .metadata(&format!("/library/collections/{collection_key}/children"), &[], "collection watched count")
+            .await?;
+        let watched = meta.iter().filter(|m| match m.leaf_count {
+            Some(total) if total > 0 => m.viewed_leaf_count.unwrap_or(0) >= total,
+            _ => m.view_count.unwrap_or(0) > 0,
+        });
+        Ok(watched.count() as u32)
+    }
+
     pub async fn section_genres(&self, section_key: &str) -> Result<Vec<GenreTile>> {
         let c: GenreContainer = send_json(
             self.request(Method::GET, &format!("/library/sections/{section_key}/genre")),
@@ -2647,6 +2660,45 @@ mod tests {
         assert_eq!(ex[0].item.id, "e2");
         assert_eq!(ex[1].kind, ExtraKind::BehindTheScenes);
         assert!(client.extras("201").await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn collection_watched_count_reads_the_titles() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else { break };
+                let mut buf = [0u8; 4096];
+                let n = sock.read(&mut buf).await.unwrap_or(0);
+                let req = String::from_utf8_lossy(&buf[..n]);
+                let body = if req.contains("/library/collections/900/children") {
+                    json!({ "MediaContainer": { "Metadata": [
+                        { "ratingKey": "1", "type": "movie", "title": "Seen", "viewCount": 2 },
+                        { "ratingKey": "2", "type": "movie", "title": "Seen, now rewatching", "viewCount": 1, "viewOffset": 5000 },
+                        { "ratingKey": "3", "type": "movie", "title": "Started", "viewOffset": 5000 },
+                        { "ratingKey": "4", "type": "movie", "title": "New" },
+                        { "ratingKey": "5", "type": "show", "title": "Finished", "leafCount": 8, "viewedLeafCount": 8, "viewCount": 8 },
+                        { "ratingKey": "6", "type": "show", "title": "Partly", "leafCount": 8, "viewedLeafCount": 3, "viewCount": 3 }
+                    ] } })
+                } else {
+                    json!({ "MediaContainer": {} })
+                };
+                let bytes = serde_json::to_vec(&body).unwrap();
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    bytes.len()
+                );
+                let _ = sock.write_all(resp.as_bytes()).await;
+                let _ = sock.write_all(&bytes).await;
+            }
+        });
+
+        let client = PlexClient::new(&format!("http://{addr}"), "tok".into(), "cid".into()).unwrap();
+        assert_eq!(client.collection_watched_count("900").await.unwrap(), 3);
+        assert_eq!(client.collection_watched_count("901").await.unwrap(), 0);
     }
 
     #[tokio::test]

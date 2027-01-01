@@ -9,6 +9,10 @@ and [external-display test plan](android-test-app-spec.md).
 [`ui-update/ui-update-build-spec.md`](ui-update/ui-update-build-spec.md), one step of section 3 at a time.
 Starting with **Part C (phone-only updates)**.
 
+- **Phone Collections page (not yet tried on the Pixel):** each tile has its Plex collection poster at the
+  right, 72 × 108 dp, with the name at 15 sp on up to three lines. Watched counts were always 0 because Plex
+  leaves them out of the collection list. `PlexSession::collection_watched_count` now reads each collection's titles.
+  Until a count is in, the tile shows only the total. The monitor's Collections page still shows 0 and can use the same call.
 - **Step C1 (committed `2bf1518`, verified on Pixel):**
   - Rust bridge (`crates/media/src/plex.rs`, `crates/mobile/src/lib.rs`): added
     `PlexClient::recently_added_count(since_epoch)` (movie `type=1` `totalSize` with
