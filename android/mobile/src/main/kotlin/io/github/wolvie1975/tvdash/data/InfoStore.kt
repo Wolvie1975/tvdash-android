@@ -63,6 +63,10 @@ internal object InfoStore {
     private var tz: String = "America/Chicago"
     private var initialized = false
 
+    /** The weather place's time zone, which the forecast's hours are in. */
+    val placeZone: ZoneId
+        get() = runCatching { ZoneId.of(tz) }.getOrDefault(ZoneId.systemDefault())
+
     fun init(context: Context) {
         if (initialized) return
         initialized = true

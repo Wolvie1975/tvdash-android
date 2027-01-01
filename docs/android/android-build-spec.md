@@ -738,6 +738,8 @@ Use the largest layout that fits, and stretch the tiles to the space. Full width
 
 ### 8.10 Screen saver: big type
 
+**Replaced on 2026-12-31** by three screen savers with a selector: section 11.7 of the [UI update spec](../ui-update/ui-update-build-spec.md).
+
 <img src="screens/phone-27-screensaver.png" width="240">
 
 A real Android screen saver (`DreamService`), so the phone can show it while it charges, with tvdash closed. **Moving version, sped up:** [`screensavers.html`](screensavers.html).
