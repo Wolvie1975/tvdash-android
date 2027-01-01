@@ -64,7 +64,6 @@ internal fun UnderTvScreen(
     tvState: TvState.Connected,
     busy: Boolean = false,
     error: String? = null,
-    tvHiddenByApp: Boolean = false,
     onRetry: () -> Unit = {},
     onShowOnTv: () -> Unit
 ) {
@@ -219,14 +218,14 @@ internal fun UnderTvScreen(
                     trailing = {
                         Box(
                             Modifier.clip(RoundedCornerShape(8.dp))
-                                .background(if (tvHiddenByApp) blue else Color(0x28FFFFFF))
+                                .background(Color(0x28FFFFFF))
                                 .clickable(role = Role.Button, onClick = onShowOnTv)
                                 .padding(horizontal = 12.dp, vertical = 4.dp)
                         ) {
                             UnderText(
                                 "Show on TV",
                                 size = 13,
-                                color = if (tvHiddenByApp) Color(0xFF11151F) else ink,
+                                color = ink,
                                 weight = FontWeight.SemiBold
                             )
                         }

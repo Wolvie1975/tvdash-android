@@ -59,7 +59,14 @@ Starting with **Part C (phone-only updates)**.
     - **f** (full screen ↔ corner `SurfaceView`): **Pass**
     - **2.4** (pause active streaming media): **Pending**
   - **Decision:** Since **a**, **b**, **d**, and **f** passed, proceed with **`TvActivity` as one normal Android window** in **Step A2**.
-  - **Next (resume here):** finish quick checks **e** and **2.4** on the Pixel + Vizio, then start **Step A2** (`TvActivity` as the single window in `android/mobile`).
+  - **Step A2 (verified on Pixel + Vizio, 2027-01-01):**
+    - `AndroidManifest.xml`: switched `TvActivity` to `launchMode="singleTask"` and added `POST_NOTIFICATIONS`.
+    - `tv/TvActivity.kt`: promoted `TvActivity` to the single normal Android window on the TV (calls `requestFullscreenMode`, hides system bars, initializes `AppSettings`/`InfoStore`/`PlaybackService`, brings up `PhoneActivity` on `Display.DEFAULT_DISPLAY`, closes when `TvState` drops or moves to the phone). Removed `TvPresentation`.
+    - `phone/PhoneActivity.kt` & `under/UnderTvScreen.kt`: forwarded launcher icon opens on an external display straight to `TvActivity` (then `finish()`), replaced `TvPresentation` calls with `openTvActivity`, removed `tvHiddenByApp` and dismissing the TV layer when a streaming app launches (still pauses Plex playback cleanly).
+    - `display/TvReturnNotification.kt`: added a low-importance ongoing notification (`"tvdash is on the TV"`) with a **"Back to tvdash"** action (`PendingIntent` with `setLaunchDisplayId`, exempt from `BAL_BLOCK`) shown while connected and cancelled on disconnect/quit.
+    - **TV player overlay fix (verified on Pixel + Vizio):** `TvScaledSurface` in `tv/windows/WindowsTheme.kt` always painted an opaque `Win.Bg` background over the `SurfaceView` even when `WindowsTvPlayer` passed `Color.Transparent`, hiding the video whenever the dock was visible; and `WindowsTvPlayer`'s 4 s auto-hide timer was a stub so the dock never hid. Added `backgroundColor` param to `TvScaledSurface` and wired `onHideDock` in `TvActivity.kt`.
+    - Optional follow-up: corner floating pill overlay (`SYSTEM_ALERT_WINDOW`) if returning from streaming apps still feels clunky after testing.
+  - **Next (resume here):** commit **Step A2**, then start **Step A3** (Plex connecting, errors, Retry, and sign-in code on the TV).
 
 **Milestone 14 (final milestone) is built and verified on the Pixel + TV.**
 Added:

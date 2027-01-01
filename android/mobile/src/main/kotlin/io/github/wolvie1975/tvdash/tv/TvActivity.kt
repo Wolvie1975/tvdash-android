@@ -1,9 +1,11 @@
 package io.github.wolvie1975.tvdash.tv
 
-import android.app.Presentation
+import android.app.ActivityOptions
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.os.OutcomeReceiver
+import android.util.Log
 import android.view.Display
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -18,19 +20,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.media3.common.util.UnstableApi
-import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.wolvie1975.tvdash.bridge.CollectionRecord
 import io.github.wolvie1975.tvdash.bridge.ContinueItem
 import io.github.wolvie1975.tvdash.bridge.LibraryItem
 import io.github.wolvie1975.tvdash.bridge.LibrarySection
+import io.github.wolvie1975.tvdash.data.AppSettings
+import io.github.wolvie1975.tvdash.data.InfoStore
 import io.github.wolvie1975.tvdash.display.DisplayWatcher
+import io.github.wolvie1975.tvdash.display.TvReturnNotification
 import io.github.wolvie1975.tvdash.display.TvState
 import io.github.wolvie1975.tvdash.display.configureTvWindow
 import io.github.wolvie1975.tvdash.notices.NoticeBannerEvent
@@ -107,31 +111,67 @@ internal class TvKeyController {
 @UnstableApi
 class TvActivity : ComponentActivity() {
     private val keys = TvKeyController()
+    private var fullscreenRequested = false
 
     private fun onPhone(): Boolean {
-        if (display?.displayId != Display.DEFAULT_DISPLAY && display != null) return false
+        val id = display?.displayId
+        if (id != null && id != Display.DEFAULT_DISPLAY) return false
         finish()
         return true
+    }
+
+    private fun ensurePhoneScreen() {
+        val intent = Intent(this, PhoneActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+        }
+        val options = ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY)
+        runCatching { startActivity(intent, options.toBundle()) }
+            .onFailure { Log.w("tvdash-display", "could not bring up phone screen: $it") }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (onPhone()) return
         DisplayWatcher.start(this)
+        AppSettings.init(this)
+        InfoStore.init(this)
+        runCatching { startService(Intent(this, PlaybackService::class.java)) }
         val tv = requireNotNull(display)
         configureTvWindow(window, tv)
+        TvReturnNotification.show(this, tv.displayId)
+        ensurePhoneScreen()
         setContent {
             val state by DisplayWatcher.state.collectAsStateWithLifecycle()
             LaunchedEffect(state) {
                 if ((state as? TvState.Connected)?.displayId != display?.displayId) finish()
             }
             WindowsTvApp(tv.displayId, keys) {
+                TvReturnNotification.cancel(this)
                 PlaybackService.pauseAndSave()
                 stopService(Intent(this, PlaybackService::class.java))
                 finishAndRemoveTask()
             }
             BackHandler { keys.onEscape?.invoke() }
         }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus || isFinishing || onPhone()) return
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.hide(WindowInsetsCompat.Type.systemBars())
+        if (!isInMultiWindowMode || fullscreenRequested) return
+        fullscreenRequested = true
+        requestFullscreenMode(FULLSCREEN_MODE_REQUEST_ENTER, object : OutcomeReceiver<Void, Throwable> {
+            override fun onResult(result: Void?) {
+                Log.i("tvdash-display", "TvActivity fullscreen granted")
+                bars.hide(WindowInsetsCompat.Type.systemBars())
+            }
+
+            override fun onError(error: Throwable) {
+                Log.w("tvdash-display", "TvActivity fullscreen declined: $error")
+            }
+        })
     }
 
     override fun onResume() {
@@ -142,33 +182,6 @@ class TvActivity : ComponentActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         onPhone()
-    }
-
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        keys.handle(event) || super.dispatchKeyEvent(event)
-}
-
-@UnstableApi
-class TvPresentation(private val phone: PhoneActivity, tv: Display) :
-    Presentation(phone, tv, android.R.style.Theme_Material_NoActionBar_Fullscreen) {
-    private val keys = TvKeyController()
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        val screen = ComposeView(context)
-        screen.setViewTreeLifecycleOwner(phone)
-        screen.setViewTreeSavedStateRegistryOwner(phone)
-        screen.setContent {
-            WindowsTvApp(display.displayId, keys) {
-                phone.exitApp()
-            }
-        }
-        onBackInvokedDispatcher.registerOnBackInvokedCallback(
-            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT
-        ) { keys.onEscape?.invoke() }
-        setContentView(screen)
-        setCancelable(false)
-        configureTvWindow(requireNotNull(window), display)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
@@ -330,6 +343,7 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController, onQuit: () -> Un
                 dockVisible = true
                 interactionTick++
             },
+            onHideDock = { dockVisible = false },
             onClose = PlaybackService::stopPlayback
         )
         return

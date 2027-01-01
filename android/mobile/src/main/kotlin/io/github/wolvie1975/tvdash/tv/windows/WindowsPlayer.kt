@@ -34,6 +34,7 @@ internal fun WindowsTvPlayer(
     dockVisible: Boolean,
     interactionTick: Int,
     onInteract: () -> Unit,
+    onHideDock: () -> Unit,
     onClose: () -> Unit
 ) {
     val active by PlaybackService.activeItem.collectAsStateWithLifecycle()
@@ -48,7 +49,7 @@ internal fun WindowsTvPlayer(
     LaunchedEffect(dockVisible, playing, interactionTick) {
         if (dockVisible && playing) {
             delay(4_000)
-            // Caller hides dock via callback? Keep simple: hide only when playing.
+            onHideDock()
         }
     }
 
@@ -81,7 +82,7 @@ internal fun WindowsTvPlayer(
 
         if (dockVisible || !playing || error != null) {
             // Scaled 1920x1080 overlay for title, clock ring, and bottom 1240-wide dock.
-            TvScaledSurface(modifier = Modifier.fillMaxSize().background(Color.Transparent)) {
+            TvScaledSurface(modifier = Modifier.fillMaxSize(), backgroundColor = Color.Transparent) {
                 Box(Modifier.fillMaxSize()) {
                     // Top left title (80, 40, 52/700)
                     WinText(

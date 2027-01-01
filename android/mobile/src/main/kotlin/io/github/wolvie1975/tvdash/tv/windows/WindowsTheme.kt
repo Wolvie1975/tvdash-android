@@ -82,10 +82,11 @@ internal enum class TvSection(
 @Composable
 internal fun TvScaledSurface(
     modifier: Modifier = Modifier,
+    backgroundColor: Color = Win.Bg,
     content: @Composable BoxScope.(scale: Float) -> Unit
 ) {
     val density = LocalDensity.current
-    BoxWithConstraints(modifier.fillMaxSize().background(Win.Bg)) {
+    BoxWithConstraints(modifier.fillMaxSize().background(backgroundColor)) {
         val widthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
         val heightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
         val scale = min(widthPx / Win.DESIGN_W, heightPx / Win.DESIGN_H)

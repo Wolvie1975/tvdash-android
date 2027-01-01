@@ -75,7 +75,7 @@ internal object StreamingApps {
     private val _lastUsedVersion = MutableStateFlow(0)
     val lastUsedVersion = _lastUsedVersion.asStateFlow()
 
-    /** Called when an external app is launched on the TV so TvPresentation can dismiss itself. */
+    /** Called when an external app is launched on the TV so Plex playback can pause cleanly. */
     var onLaunchedOnTv: (() -> Unit)? = null
 
     fun ordered(context: Context): List<StreamingApp> {
