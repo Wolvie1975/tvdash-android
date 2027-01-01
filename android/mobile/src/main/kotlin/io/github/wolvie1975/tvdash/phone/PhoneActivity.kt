@@ -95,6 +95,21 @@ class PhoneActivity : ComponentActivity() {
         model.setNetworkAccess(granted)
     }
 
+    private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            val tv = DisplayWatcher.externalDisplay() ?: return@registerForActivityResult
+            TvReturnNotification.show(this, tv.displayId)
+        }
+    }
+
+    private fun maybeRequestReturnNotificationPermission() {
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        val prefs = getSharedPreferences("tvdash_prefs", MODE_PRIVATE)
+        if (prefs.getBoolean("asked_return_notif_perm", false)) return
+        prefs.edit().putBoolean("asked_return_notif_perm", true).apply()
+        notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (forwardIfOnExternalDisplay()) return
@@ -189,6 +204,7 @@ class PhoneActivity : ComponentActivity() {
                 when (val s = tvState) {
                     is TvState.Connected -> {
                         cancelTvOffCountdown()
+                        maybeRequestReturnNotificationPermission()
                         TvReturnNotification.show(this@PhoneActivity, s.displayId)
                         showOnTv()
                     }

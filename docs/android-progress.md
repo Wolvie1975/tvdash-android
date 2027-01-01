@@ -68,12 +68,12 @@ Starting with **Part C (phone-only updates)**.
   - **Direction change (2027-01-01):** Improve the existing Desktop/TV app (`tv/windows/`) instead of replacing it with the Material rewrite. Overarching goal: **make the phone part of the dual screen actually work better.**
   - **Polish queue (in order):**
     1. **Player startup & controls (committed `6d2e900`):** added `PlaybackService.isBuffering`, centered `BufferingIndicator` showing `"Loading…"` / `"Buffering…"` + stream mode (`Direct Play` / `Converting`), kept dock visible while buffering, and added Left/Right + Enter keyboard navigation across dock buttons in `WindowsPlayer.kt` / `TvActivity.kt`.
-    2. **TV Collections watched counts (verified on Pixel + Vizio, 2027-01-01):** `WindowsCollections.kt` now fetches `PlexSession::collectionWatchedCount` concurrently (`Semaphore(4)`), shows `"N titles"` until each count arrives, updates tiles/hero/detail `CollectionRecord`, and fixes progress bars.
-    3. **Easier return to `tvdash`:** prompt `POST_NOTIFICATIONS` once (and optional corner floating pill).
+    2. **TV Collections watched counts (committed `968e6a5`, verified on Pixel + Vizio):** `WindowsCollections.kt` now fetches `PlexSession::collectionWatchedCount` concurrently (`Semaphore(4)`), shows `"N titles"` until each count arrives, updates tiles/hero/detail `CollectionRecord`, and fixes progress bars.
+    3. **Easier return to `tvdash` (implemented, ready to test):** `PhoneActivity` now requests `POST_NOTIFICATIONS` once on TV connect so the ongoing **"Back to tvdash"** notification posts automatically without digging into App Info.
     4. **Weather icons & visual polish:** reuse `ic_weather_*.xml` on `WindowsInformation.kt`.
     5. **Reliability & security:** Plex error/retry on TV and encrypted storage for the scores SQL password.
     6. **All Sections animation:** match v1's All Sections animation much more closely (`WindowsNav.kt`).
-  - **Next (resume here):** start **item 3 (Easier return to `tvdash`)**.
+  - **Next (resume here):** build/install and verify **item 3 (Easier return to `tvdash`)** on the Pixel + Vizio, then move to **item 4 (Weather icons & visual polish)**.
 
 **Milestone 14 (final milestone) is built and verified on the Pixel + TV.**
 Added:

@@ -55,7 +55,7 @@ object TvReturnNotification {
             val notification = Notification.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_launcher_foreground)
                 .setContentTitle("tvdash is on the TV")
-                .setContentText("Tap to bring tvdash back to the front")
+                .setContentText("Tap to switch back from another app")
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setContentIntent(pending)
