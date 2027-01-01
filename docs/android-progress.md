@@ -41,6 +41,8 @@ Starting with **Part C (phone-only updates)**.
     reads accounts from storage without starting `PhoneActivity`/`PlaybackService`), registered
     in `AndroidManifest.xml`, and scheduled in `onEnabled`/`onUpdate` (cancelled in `onDisabled`).
   - Wired `PhoneActivity.kt` to save the new snapshot fields.
+- **Widget clock and alarm row (built, not yet tested on the Pixel):** top row of the tall widget from
+  470 dp high, in `widget_tall.xml`, `TvdashWidgetProvider.kt` and `WidgetTileRules.resolveAlarm` (spec 11.5).
 - **Part C complete.**
 - **Step A1 (in progress, paused):**
   - Updated `android/app` test app for checks `a` (taskbar forward to `TvActivity`), `c` (Messages `setLaunchBounds` small window), `e` (black screen toggle), `f` (full screen ↔ corner `SurfaceView` animation), and `2.4` (`MediaSessionManager.getActiveSessions` pause button).

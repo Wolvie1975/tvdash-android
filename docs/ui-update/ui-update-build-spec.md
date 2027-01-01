@@ -1036,6 +1036,20 @@ Each tile has a number at the top left and a label at the bottom left, one line 
 - `68%` is the worked-out charge (9.1) at the time of the refresh. Today the widget shows `startPct`, the charge when charging began.
 - `WidgetSnapshot` gets separate fields for each number, label, icon name, the day the games are for, and the time each was read. Its old `infoLine` and `gamesLine` go. An old snapshot without the new fields shows labels only, never an empty tile.
 
+#### Clock and alarm row (chosen by Jason, 2026-12-31)
+
+Tall widget only, as its **top row**, above the resume picture, when the widget is at least **470 dp high**. Shorter ones look as before. It takes the place of the phone's own clock widget.
+
+| Tile | Number | Label | Tap |
+|---|---|---|---|
+| **Clock** `#0075A8`, two tiles wide | `7:00`, 56 dp, light. A `TextClock`, so it ticks by itself | `Thursday, Dec 31` | The clock app's alarms |
+| **Alarm** `#3D5161`, over the library tile | `7:00`, 34 sp (26 sp for five characters, such as `10:30`), and the alarm icon | `Friday AM`. 7 or more days away: `Jan 9 AM`. None set: `no alarm`, no number | Opens the alarm in the app that set it |
+
+- It follows the phone's 12 or 24-hour setting. With 24 hours, the label has no AM or PM.
+- `AlarmManager.getNextAlarmClock()` gives the next alarm of **any** app, with no name. So the Leaf alarm (9.6 of the Android build spec) shows here too when it's next.
+- `NEXT_ALARM_CLOCK_CHANGED`, `TIME_SET` and `TIMEZONE_CHANGED` redraw the widget, with tvdash closed too.
+- Under 360 dp wide, the icon goes and the label says `Fri AM alarm`.
+
 ### 11.6 The widget's own refresh
 
 **Today the widget only redraws every 30 minutes; it doesn't fetch.** Its numbers change only while tvdash is open, so "2 live now" could stay for hours after the games end.
