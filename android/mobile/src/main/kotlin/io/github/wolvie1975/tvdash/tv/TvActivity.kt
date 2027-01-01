@@ -11,6 +11,12 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -377,68 +383,57 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController, onQuit: () -> Un
 
     TvScaledSurface {
         Box(Modifier.fillMaxSize().background(Win.Bg)) {
-            if (allSectionsOpen) {
-                AllSectionsGrid(
-                    focusedSection = focusedAllSection,
-                    snapshots = emptyMap(),
-                    onFocusSection = { focusedAllSection = it },
-                    onSelectSection = { target ->
-                        subStack.clear()
-                        section = target
-                        allSectionsOpen = false
-                    }
-                )
+            // Full-bleed widescreen backdrop behind everything below the nav (stays visible in All sections too).
+            val hero = remember(titles, unpluggedId) {
+                if (unpluggedId != null) titles.sortedByDescending { it.id == unpluggedId }.firstOrNull()
+                else titles.firstOrNull()
+            }
+            val bgArt = if (section == TvSection.HOME && currentSub == TvSubRoute.None) {
+                hero?.backdrop
             } else {
-                // Full-bleed widescreen backdrop behind everything below the nav (spec 4.2).
-                val hero = remember(titles, unpluggedId) {
-                    if (unpluggedId != null) titles.sortedByDescending { it.id == unpluggedId }.firstOrNull()
-                    else titles.firstOrNull()
-                }
-                val bgArt = if (section == TvSection.HOME && currentSub == TvSubRoute.None) {
-                    hero?.backdrop
-                } else {
-                    subBackdrop.first
-                }
-                val bgPoster = if (section == TvSection.HOME && currentSub == TvSubRoute.None) {
-                    hero?.poster
-                } else {
-                    subBackdrop.second
-                }
-                if (bgArt != null || bgPoster != null) {
-                    Box(Modifier.fillMaxSize()) {
-                        if (bgArt != null) {
-                            BackdropImage(
-                                session = session,
-                                path = bgArt,
-                                widthPx = 1920,
-                                heightPx = 1080,
-                                modifier = Modifier.fillMaxSize(),
-                                fallback = Win.Bg
-                            )
-                        } else {
-                            PosterImage(
-                                session = session,
-                                path = bgPoster,
-                                maxHeightPx = 1080,
-                                modifier = Modifier.fillMaxSize(),
-                                fallback = Win.Bg,
-                                alignment = Alignment.TopCenter
-                            )
-                        }
-                        Box(
-                            Modifier.fillMaxSize().background(
-                                Brush.horizontalGradient(
-                                    0.0f to Color(0xBF0B1020),
-                                    0.42f to Color(0x730B1020),
-                                    0.78f to Color(0x1A0B1020),
-                                    1.0f to Color(0x330B1020)
-                                )
-                            )
+                subBackdrop.first ?: hero?.backdrop
+            }
+            val bgPoster = if (section == TvSection.HOME && currentSub == TvSubRoute.None) {
+                hero?.poster
+            } else {
+                subBackdrop.second ?: hero?.poster
+            }
+            if (bgArt != null || bgPoster != null) {
+                Box(Modifier.fillMaxSize()) {
+                    if (bgArt != null) {
+                        BackdropImage(
+                            session = session,
+                            path = bgArt,
+                            widthPx = 1920,
+                            heightPx = 1080,
+                            modifier = Modifier.fillMaxSize(),
+                            fallback = Win.Bg
+                        )
+                    } else {
+                        PosterImage(
+                            session = session,
+                            path = bgPoster,
+                            maxHeightPx = 1080,
+                            modifier = Modifier.fillMaxSize(),
+                            fallback = Win.Bg,
+                            alignment = Alignment.TopCenter
                         )
                     }
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.horizontalGradient(
+                                0.0f to Color(0xBF0B1020),
+                                0.42f to Color(0x730B1020),
+                                0.78f to Color(0x1A0B1020),
+                                1.0f to Color(0x330B1020)
+                            )
+                        )
+                    )
                 }
+            }
 
-                // Active page area (120, 142, 1680 x 900). Direct swap avoids frozen Crossfade layers in TvPresentation.
+            if (!allSectionsOpen) {
+                // Active page area (120, 142, 1680 x 900). Direct swap avoids frozen Crossfade layers.
                 Box(
                     Modifier.offset(x = 120.dp, y = 142.dp)
                         .size(1680.dp, 900.dp)
@@ -559,6 +554,25 @@ private fun WindowsTvApp(displayId: Int, keys: TvKeyController, onQuit: () -> Un
                         }
                     }
                 }
+            }
+
+            AnimatedVisibility(
+                visible = allSectionsOpen,
+                enter = fadeIn(tween(220)) + scaleIn(tween(260), initialScale = 0.92f),
+                exit = fadeOut(tween(180)) + scaleOut(tween(200), targetScale = 0.95f)
+            ) {
+                AllSectionsGrid(
+                    focusedSection = focusedAllSection,
+                    session = session,
+                    continueItems = titles,
+                    recentlyAdded = recentlyAdded,
+                    onFocusSection = { focusedAllSection = it },
+                    onSelectSection = { target ->
+                        subStack.clear()
+                        section = target
+                        allSectionsOpen = false
+                    }
+                )
             }
 
             // Persistent top nav bar (1920 x 104).

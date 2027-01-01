@@ -26,6 +26,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -125,6 +126,7 @@ internal fun WinText(
     weight: FontWeight = FontWeight.Normal,
     letterSpacingSp: Float = 0f,
     maxLines: Int = 1,
+    textAlign: TextAlign = TextAlign.Unspecified,
     modifier: Modifier = Modifier
 ) {
     BasicText(
@@ -137,7 +139,8 @@ internal fun WinText(
             fontSize = size.sp,
             fontFamily = Win.Font,
             fontWeight = weight,
-            letterSpacing = letterSpacingSp.sp
+            letterSpacing = letterSpacingSp.sp,
+            textAlign = textAlign
         )
     )
 }

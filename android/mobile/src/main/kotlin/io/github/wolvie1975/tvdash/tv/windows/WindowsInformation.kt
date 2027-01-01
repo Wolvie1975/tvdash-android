@@ -1,6 +1,7 @@
 package io.github.wolvie1975.tvdash.tv.windows
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,10 +17,13 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.wolvie1975.tvdash.data.InfoStore
+import io.github.wolvie1975.tvdash.data.WeatherIcons
+import io.github.wolvie1975.tvdash.widget.WidgetTileRules
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -74,13 +78,28 @@ internal fun WindowsInformationPage(
             val headlineSize = if (charging) 54 else 62
             if (w != null) {
                 val lowText = w.low?.let { "Low ${it.roundToInt()}° tonight" } ?: "Current ${w.temperature.roundToInt()}°"
-                WinText("${w.temperature.roundToInt()}° and ${w.condition.lowercase()}", size = headlineSize, weight = FontWeight.SemiBold, letterSpacingSp = -1.5f)
-                val line2 = if (charging && leaf != null) {
-                    "$lowText  ·  Leaf ${leaf!!.targetPct}% by ${InfoStore.formatStopTime(leaf!!.stopAtEpochSecs)}"
-                } else {
-                    "$lowText  ·  High ${w.high?.roundToInt() ?: w.temperature.roundToInt()}°"
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(20.dp)
+                ) {
+                    val iconRes = WeatherIcons.drawableOrNull(w.glyph)
+                    if (iconRes != null) {
+                        Image(
+                            painter = painterResource(iconRes),
+                            contentDescription = w.condition,
+                            modifier = Modifier.size(if (charging) 62.dp else 72.dp)
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        WinText("${w.temperature.roundToInt()}° and ${w.condition.lowercase()}", size = headlineSize, weight = FontWeight.SemiBold, letterSpacingSp = -1.5f)
+                        val line2 = if (charging && leaf != null) {
+                            "$lowText  ·  Leaf ${leaf!!.targetPct}% by ${InfoStore.formatStopTime(leaf!!.stopAtEpochSecs)}"
+                        } else {
+                            "$lowText  ·  High ${w.high?.roundToInt() ?: w.temperature.roundToInt()}°"
+                        }
+                        WinText(line2, size = 28, color = Win.Sub)
+                    }
                 }
-                WinText(line2, size = 28, color = Win.Sub)
             } else {
                 WinText(if (busy) "Loading weather…" else error ?: "Weather unavailable", size = headlineSize, weight = FontWeight.SemiBold)
                 WinTabButton("Refresh", active = false, focused = focusedKey == "info:refresh",
@@ -143,6 +162,13 @@ internal fun WindowsInformationPage(
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 WinText(hr.hourLabel, size = 18, color = Win.Muted)
+                                WeatherIcons.drawableOrNull(hr.glyph)?.let { iconRes ->
+                                    Image(
+                                        painter = painterResource(iconRes),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(26.dp)
+                                    )
+                                }
                                 WinText("${hr.temp.roundToInt()}°", size = 20, color = tempYellow, weight = FontWeight.SemiBold)
                                 WinText("${hr.precipPct}%", size = 16, color = Win.Focus)
                             }
@@ -165,7 +191,19 @@ internal fun WindowsInformationPage(
                             Modifier.weight(1f).fillMaxHeight(),
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
-                            WinText(InfoStore.formatDayName(d.dateIso), size = 20, color = Win.Sub, weight = FontWeight.SemiBold)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                WinText(InfoStore.formatDayName(d.dateIso), size = 20, color = Win.Sub, weight = FontWeight.SemiBold)
+                                WeatherIcons.drawableOrNull(d.glyph)?.let { iconRes ->
+                                    Image(
+                                        painter = painterResource(iconRes),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                }
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
                                 WinText("${d.high.roundToInt()}°", size = 32, weight = FontWeight.Bold)
                                 WinText("${d.low.roundToInt()}°", size = 24, color = Win.Muted)
@@ -198,7 +236,14 @@ internal fun WindowsInformationPage(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    val frac = (l.startPct.toFloat() / l.targetPct.coerceAtLeast(1u).toFloat()).coerceIn(0f, 1f)
+                    val estimatedPct = WidgetTileRules.estimateLeafPct(
+                        startPct = l.startPct.toInt(),
+                        targetPct = l.targetPct.toInt(),
+                        totalMinutes = l.minutesLeft,
+                        stopAtEpochSecs = l.stopAtEpochSecs,
+                        nowEpochSecs = System.currentTimeMillis() / 1000L
+                    )
+                    val frac = (estimatedPct.toFloat() / l.targetPct.coerceAtLeast(1u).toFloat()).coerceIn(0f, 1f)
                     Box(Modifier.size(230.dp), contentAlignment = Alignment.Center) {
                         Canvas(Modifier.fillMaxSize()) {
                             val stroke = Stroke(width = 16.dp.toPx(), cap = StrokeCap.Round)
@@ -207,7 +252,7 @@ internal fun WindowsInformationPage(
                             drawArc(Win.Track, 0f, 360f, false, Offset(pad, pad), sz, style = stroke)
                             drawArc(Win.Good, -90f, 360f * frac, false, Offset(pad, pad), sz, style = stroke)
                         }
-                        WinText("${l.startPct}%", size = 66, weight = FontWeight.Bold)
+                        WinText("$estimatedPct%", size = 66, weight = FontWeight.Bold)
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         WinText("${l.targetPct}% by ${InfoStore.formatStopTime(l.stopAtEpochSecs)}", size = 32, weight = FontWeight.Bold)
