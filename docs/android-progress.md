@@ -71,11 +71,12 @@ Starting with **Part C (phone-only updates)**.
     2. **TV Collections watched counts (committed `968e6a5`, verified on Pixel + Vizio):** `WindowsCollections.kt` now fetches `PlexSession::collectionWatchedCount` concurrently (`Semaphore(4)`), shows `"N titles"` until each count arrives, updates tiles/hero/detail `CollectionRecord`, and fixes progress bars.
     3. **Easier return to `tvdash` (committed `6652205`, verified on Pixel + Vizio):** `PhoneActivity` now requests `POST_NOTIFICATIONS` once on TV connect so the ongoing **"Back to tvdash"** notification posts automatically without digging into App Info.
     4. **Weather icons & visual polish (verified on Pixel + Vizio, 2027-01-01):** added `WeatherIcons` drawables to `WindowsInformation.kt` headline, hourly row, and 5-day strip, and switched the Leaf charging ring to `WidgetTileRules.estimateLeafPct`.
-    5. **Reliability & security (implemented, ready to test):**
+    5. **Reliability & security (committed `a621ec4`):**
        - Moved the MyNewsFeed scores SQL password out of plain-text `tvdash_settings` into AES-256-GCM encrypted storage in `PlexCredentials.kt` (auto-migrating and deleting legacy `sports_db_url` in `AppSettings.init`, and updating `WidgetRefreshJobService.kt` to read from `PlexCredentials`).
        - Exposed `PlaybackService.plexBusy`, `plexError`, and `onRequestRetry` from `PhoneModel`, and updated `WindowsHome.kt` to show connecting/error status and a focusable **Retry** button directly on the TV when Plex isn't connected.
     6. **All Sections grid & animation (committed `eb7d976`, verified on Pixel + Vizio, 2027-01-01):** replaced the empty icon cards with v1-style 4-over-3 live mini-previews (`WindowsAllSections.kt`) over the dimmed backdrop, with centered titles + live subtitles (`Home`, `Apps`, `Information`, `Library`, `Collections`, `Sports`, `Settings`), thick white focus ring + `1.04×` scale animation, and smooth open/close fade+scale transition in `TvActivity.kt`.
-  - **Next (resume here):** build/install and verify **item 5 (Reliability & security)** on the Pixel + Vizio, then focus on making the **phone part of the dual screen** work better.
+    7. **Accessible under-TV phone (verified on Pixel + Vizio, 2027-01-01):** kept system bars visible (`setImmersiveBars(false)` + `systemBarsPadding()`) while connected so the phone stays freely usable without pausing the TV, added companion remote controls (**-10s / Play-Pause / +30s / Stop / TV**) on tap in `UnderTvScreen.kt`, added weather icon, and switched the Leaf card to `WidgetTileRules.estimateLeafPct`.
+  - **Next (resume here):** all planned polish items (1–7) are complete and committed on `Feature/ui-update`. Ready for Jason's next feature or `git push`.
 
 **Milestone 14 (final milestone) is built and verified on the Pixel + TV.**
 Added:

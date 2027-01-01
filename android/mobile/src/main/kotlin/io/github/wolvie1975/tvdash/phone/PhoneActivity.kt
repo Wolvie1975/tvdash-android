@@ -302,8 +302,8 @@ class PhoneActivity : ComponentActivity() {
             val underTv = connected != null && hasLocalAccess
             val showPlayer = !underTv && activeItem != null && !isUnpluggedPaused(activeItem!!.id)
 
-            // Spec 7 & 8.1: Under-the-TV is sideways + keep-screen-on + immersive.
-            // Unplugged phone UI is upright only, except the player.
+            // Keep the phone's system bars accessible while the TV is connected so the user can
+            // freely pull down notifications, go Home, or switch apps without pausing the TV.
             LaunchedEffect(underTv, showPlayer) {
                 requestedOrientation = when {
                     underTv -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -312,7 +312,7 @@ class PhoneActivity : ComponentActivity() {
                 }
                 if (underTv) {
                     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    setImmersiveBars(true)
+                    setImmersiveBars(false)
                 } else {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     if (!showPlayer) setImmersiveBars(false)

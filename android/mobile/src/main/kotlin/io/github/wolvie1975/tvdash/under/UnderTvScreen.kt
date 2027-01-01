@@ -1,5 +1,6 @@
 package io.github.wolvie1975.tvdash.under
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -12,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -24,10 +26,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import io.github.wolvie1975.tvdash.R
 import io.github.wolvie1975.tvdash.data.InfoStore
+import io.github.wolvie1975.tvdash.data.WeatherIcons
 import io.github.wolvie1975.tvdash.display.TvState
 import io.github.wolvie1975.tvdash.notices.NoticeBannerEvent
 import io.github.wolvie1975.tvdash.notices.NoticeWatcher
 import io.github.wolvie1975.tvdash.playback.PlaybackService
+import io.github.wolvie1975.tvdash.widget.WidgetTileRules
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalTime
@@ -122,6 +126,7 @@ internal fun UnderTvScreen(
     Box(
         Modifier.fillMaxSize()
             .background(bg)
+            .systemBarsPadding()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
@@ -277,12 +282,24 @@ internal fun UnderTvScreen(
                             Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp),
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
-                            UnderText(
-                                weather?.let { "${it.temperature.roundToInt()}°" } ?: "--°",
-                                size = 56,
-                                weight = FontWeight.Light,
-                                lineHeight = 58
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                UnderText(
+                                    weather?.let { "${it.temperature.roundToInt()}°" } ?: "--°",
+                                    size = 56,
+                                    weight = FontWeight.Light,
+                                    lineHeight = 58
+                                )
+                                WeatherIcons.drawableOrNull(weather?.glyph)?.let { iconRes ->
+                                    Image(
+                                        painter = painterResource(iconRes),
+                                        contentDescription = weather?.condition,
+                                        modifier = Modifier.size(34.dp)
+                                    )
+                                }
+                            }
                             UnderText(
                                 weather?.condition?.lowercase(Locale.US) ?: "weather loading",
                                 size = 15,
@@ -304,7 +321,14 @@ internal fun UnderTvScreen(
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
                         if (isCharging && l != null) {
-                            UnderText("${l.startPct}%", size = 54, weight = FontWeight.Light, lineHeight = 54, color = green)
+                            val estimatedPct = WidgetTileRules.estimateLeafPct(
+                                startPct = l.startPct.toInt(),
+                                targetPct = l.targetPct.toInt(),
+                                totalMinutes = l.minutesLeft,
+                                stopAtEpochSecs = l.stopAtEpochSecs,
+                                nowEpochSecs = System.currentTimeMillis() / 1000L
+                            )
+                            UnderText("$estimatedPct%", size = 54, weight = FontWeight.Light, lineHeight = 54, color = green)
                             UnderText("${l.targetPct}% by ${InfoStore.formatStopTime(l.stopAtEpochSecs)}", size = 14, color = sub)
                         } else {
                             UnderText(
@@ -324,7 +348,7 @@ internal fun UnderTvScreen(
             }
         }
 
-        // Ephemeral touch overlay (Play/Pause while playing, Retry when disconnected).
+        // Ephemeral touch overlay (companion remote while playing, Show on TV, Retry when disconnected).
         if ((showOverlay && isPlayingVideo) || server == null) {
             Row(
                 Modifier.align(Alignment.BottomEnd)
@@ -335,9 +359,25 @@ internal fun UnderTvScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (isPlayingVideo) {
+                    OverlayBtn("-10s", Color(0x33FFFFFF), ink) {
+                        PlaybackService.seekBy(-10_000)
+                        showOverlay = true
+                    }
                     OverlayBtn(if (playing) "Pause" else "Play", yellow, Color(0xFF1C1505)) {
                         PlaybackService.togglePlayPause()
                         showOverlay = true
+                    }
+                    OverlayBtn("+30s", Color(0x33FFFFFF), ink) {
+                        PlaybackService.seekBy(30_000)
+                        showOverlay = true
+                    }
+                    OverlayBtn("Stop", Color(0x33FFFFFF), ink) {
+                        PlaybackService.stopPlayback()
+                        showOverlay = false
+                    }
+                    OverlayBtn("TV", blue, Color(0xFF11151F)) {
+                        onShowOnTv()
+                        showOverlay = false
                     }
                 }
                 if (server == null) {
