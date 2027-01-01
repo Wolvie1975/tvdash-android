@@ -211,6 +211,7 @@ Separate from A and B, and needs no monitor. **It can be built first.** Done whe
 | C1 | The two bridge additions, then the counts on Start's **library** and **sports** tiles | 1.4, 11.1, 11.2 |
 | C2 | **Weather icons** on Information and on Start's information tile | 11.3, 11.4 |
 | C3 | **The widget**: the new row of three, and its own refresh | 11.5, 11.6 |
+| C4 | **The phone's screen saver**: three to choose from | 11.7 |
 
 ### Building and installing
 
@@ -923,6 +924,7 @@ Keep the last good lists and posters on the phone, so the TV and the phone app o
 - v1's Server page, v1's ticker over Plex, and over streaming apps later if a test passes, off by default.
 - Never show the text of a message.
 - **On the phone (2026-12-31):** a live game count and a count of recently added titles on Start, the same on the widget, and flat weather icons in the Metro look, as drawn in 11.
+- **The phone's screen saver (2026-12-31):** keep all three, live tiles, library art and the night dial, with a selector. They work upright and on the side.
 
 ### 10.3 Assumed, so easy to change
 
@@ -1062,3 +1064,23 @@ Tall widget only, as its **top row**, above the resume picture, when the widget 
 - While tvdash is open, it keeps updating the widget as it does today.
 
 **Unit tests:** the words and number for each row of the tables in 11.1 and 11.5, the age rules, and that a season added at once counts as one.
+
+### 11.7 The phone's screen saver
+
+**Replaces the big type** in 8.10 of the Android build spec. Three to choose from, all in `dream/`. The monitor's screensaver (5.11) is a separate thing.
+
+| | Live tiles | Library art | Night dial |
+|---|---|---|---|
+| Upright | <img src="screens/phone-08-screensaver-tiles-tall.png" width="200"> | <img src="screens/phone-10-screensaver-art-tall.png" width="200"> | <img src="screens/phone-12-screensaver-dial-tall.png" width="200"> |
+| On its side | <img src="screens/phone-09-screensaver-tiles-wide.png" width="280"> | <img src="screens/phone-11-screensaver-art-wide.png" width="280"> | <img src="screens/phone-13-screensaver-dial-wide.png" width="280"> |
+
+The pictures use sample numbers and drawn artwork.
+
+- **Choosing:** Settings › look has the three as a list, the chosen one filled with the accent. Under it, **preview**, **preview at night**, and **when it shows**, which opens Android's own screen saver settings. Saved as `dream_style`. Live tiles until something is chosen.
+- **Live tiles:** nine tiles on a 4 × 8 wall, or 8 × 4 on its side. One flips every 6 seconds (score, rain, when the Leaf is done, next to resume, newest title). Every 3 minutes they trade places, between three arrangements. Not charging: tomorrow's weather takes the Leaf's place.
+- **Library art:** up to 4 titles to resume, then up to 6 new ones, 50 seconds each, drifting across the picture. The clock changes height with each. Without Plex, only the clock.
+- **Night dial:** a 12-hour face. Outer ring: the Leaf's charge until it's done, and dots for the next game and the alarm. Inner ring: rain or snow. Anything over 12 hours away is in the list only, with its day. The whole thing moves slowly so it doesn't burn in.
+- **Night, 10 PM to 6 AM:** tiles become outlines on black, the art goes nearly dark, the dial dims, and `isScreenBright` is off. It switches by itself while showing.
+- **Texts and calls are counts only, never a name.** It can show over the lock screen.
+- Refresh: weather and the Leaf every 10 minutes, scores every minute with a live game and otherwise every 10, Plex every 30 (every 5 after a failure). It works with tvdash closed.
+- Text is fitted to the screen and doesn't follow Android's font size.

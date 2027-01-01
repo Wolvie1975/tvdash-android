@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -19,11 +20,15 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.wolvie1975.tvdash.bridge.PlaceInfo
 import io.github.wolvie1975.tvdash.data.AppSettings
+import io.github.wolvie1975.tvdash.data.DreamStyle
 import io.github.wolvie1975.tvdash.data.InfoStore
 import io.github.wolvie1975.tvdash.data.StreamingApps
+import io.github.wolvie1975.tvdash.dream.DreamHost
 import io.github.wolvie1975.tvdash.notices.NoticeWatcher
 import kotlinx.coroutines.launch
 
@@ -60,6 +65,16 @@ internal fun MetroSettingsScreen(
     var cityStatus by remember { mutableStateOf<String?>(null) }
     var leafDraft by remember(leafUrl) { mutableStateOf(leafUrl) }
     var sportsDraft by remember(settings.sportsDbUrl) { mutableStateOf(settings.sportsDbUrl) }
+
+    // Night or day look of the preview, or null when it is closed.
+    var previewNight by remember { mutableStateOf<Boolean?>(null) }
+    previewNight?.let { night ->
+        Dialog({ previewNight = null }, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+            Box(Modifier.fillMaxSize().clickable(onClickLabel = "close") { previewNight = null }) {
+                DreamHost(settings.dreamStyle, night)
+            }
+        }
+    }
 
     val handleBack = {
         if (openPage != null) openPage = null else onBack()
@@ -302,7 +317,15 @@ internal fun MetroSettingsScreen(
                         SettingsRowTile("time format", AppSettings.timeFormatLabel(settings.timeFormat24h).lowercase(), "12-hour or 24-hour") {
                             AppSettings.update(context) { it.copy(timeFormat24h = !it.timeFormat24h) }
                         }
-                        SettingsRowTile("screen saver", "open", "android screen saver settings") {
+                        MetroText("screen saver", size = 16, weight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                        DreamStyle.entries.forEach { style ->
+                            DreamStyleRow(style, selected = settings.dreamStyle == style) {
+                                AppSettings.update(context) { it.copy(dreamStyle = style) }
+                            }
+                        }
+                        SettingsRowTile("preview", "show", "tap the screen to close it") { previewNight = false }
+                        SettingsRowTile("preview at night", "show", "how it dims from 10 pm to 6 am") { previewNight = true }
+                        SettingsRowTile("when it shows", "open", "pick tvdash in android's screen saver settings") {
                             AppSettings.openDreamSettings(context)
                         }
                         Column(
@@ -337,6 +360,21 @@ internal fun MetroSettingsScreen(
             }
             Spacer(Modifier.height(16.dp))
         }
+    }
+}
+
+/** One of the three screen savers. The chosen one is filled with the accent. */
+@Composable
+private fun DreamStyleRow(style: DreamStyle, selected: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth()
+            .background(if (selected) Metro.AccentTile else Metro.Tile)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        MetroText(style.label, size = 16, weight = FontWeight.SemiBold)
+        MetroText(style.help, size = 12, color = if (selected) Color(0xFFE0F4FC) else Metro.Soft)
     }
 }
 

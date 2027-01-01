@@ -9,6 +9,17 @@ import kotlinx.coroutines.flow.asStateFlow
 
 internal data class AccentPreset(val name: String, val hex: Long)
 
+/** What the phone shows as Android's screen saver. [id] is what gets saved, so don't change it. */
+internal enum class DreamStyle(val id: String, val label: String, val help: String) {
+    TILES("tiles", "live tiles", "start's tiles, flipping and trading places"),
+    ART("art", "library art", "pictures from your library behind a clock"),
+    DIAL("dial", "night dial", "the next 12 hours around a clock");
+
+    companion object {
+        fun of(id: String?): DreamStyle = entries.firstOrNull { it.id == id } ?: TILES
+    }
+}
+
 internal data class SettingsSnapshot(
     // Display / TV screen
     val pictureSize: String = "Fit to TV",
@@ -37,7 +48,8 @@ internal data class SettingsSnapshot(
     val showLeafCharging: Boolean = true,
     val tvNoticesMode: String = "Name",
     // Look (phone)
-    val accentHex: Long = 0xFF1BA1E2L
+    val accentHex: Long = 0xFF1BA1E2L,
+    val dreamStyle: DreamStyle = DreamStyle.TILES
 )
 
 /**
@@ -104,7 +116,8 @@ internal object AppSettings {
             dimWhilePlaying = p.getBoolean("dim_while_playing", true),
             showLeafCharging = p.getBoolean("show_leaf_charging", true),
             tvNoticesMode = p.getString("tv_notices_mode", "Name") ?: "Name",
-            accentHex = p.getLong("accent_hex", 0xFF1BA1E2L)
+            accentHex = p.getLong("accent_hex", 0xFF1BA1E2L),
+            dreamStyle = DreamStyle.of(p.getString("dream_style", null))
         )
     }
 
@@ -133,6 +146,7 @@ internal object AppSettings {
             .putBoolean("show_leaf_charging", next.showLeafCharging)
             .putString("tv_notices_mode", next.tvNoticesMode)
             .putLong("accent_hex", next.accentHex)
+            .putString("dream_style", next.dreamStyle.id)
             .apply()
     }
 
