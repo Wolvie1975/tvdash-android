@@ -77,6 +77,7 @@ private sealed interface PhoneRoute {
 @UnstableApi
 class PhoneActivity : ComponentActivity() {
     private lateinit var model: PhoneModel
+    private val widgetPlay = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     private val pendingRoute = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     private var hasLocalAccess by mutableStateOf(false)
     private var serviceStarted = false
@@ -123,6 +124,10 @@ class PhoneActivity : ComponentActivity() {
             PlaybackService.pauseAndSave()
         }
         model = ViewModelProvider(this)[PhoneModel::class.java]
+        // Not when Android reopens tvdash from Recents with the old tap still in the intent.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+            widgetPlay.value = titleToPlay(intent)
+        }
         lifecycleScope.launch {
             while (true) {
                 InfoStore.refresh()
@@ -273,30 +278,39 @@ class PhoneActivity : ComponentActivity() {
                         baseSnap.copy(
                             signedIn = true,
                             upNextTitle = top.title,
-                            upNextMeta = left
+                            upNextMeta = left,
+                            upNextId = top.id,
+                            upNextProgress = top.durationMs?.toLong()?.takeIf { it > 0L }
+                                ?.let { (top.resumeMs.toLong() * 100L / it).toInt().coerceIn(0, 100) } ?: 0
                         )
                     )
                     val session = model.plexSession
                     if (session != null) {
-                        val artPath = top.backdrop ?: top.poster
-                        if (!artPath.isNullOrBlank()) {
-                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                val bytes = runCatching {
-                                    if (top.backdrop != null) session.backdropBytes(artPath, 720u, 405u)
-                                    else session.posterBytes(artPath, 480u)
-                                }.getOrNull()
-                                if (bytes != null && bytes.isNotEmpty()) {
-                                    java.io.File(filesDir, "widget_bg.jpg").writeBytes(bytes)
-                                }
-                            }
-                            io.github.wolvie1975.tvdash.widget.TvdashWidgetProvider.refreshAll(this@PhoneActivity)
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            io.github.wolvie1975.tvdash.widget.WidgetArt.save(
+                                this@PhoneActivity, session, top.backdrop, top.poster
+                            )
                         }
+                        io.github.wolvie1975.tvdash.widget.TvdashWidgetProvider.refreshAll(this@PhoneActivity)
                     }
                 } else if (baseSnap != existing) {
                     io.github.wolvie1975.tvdash.widget.TvdashWidgetStore.save(
                         this@PhoneActivity,
                         baseSnap
                     )
+                }
+            }
+
+            // The play button on a widget. Waits for the titles when tvdash has just started.
+            val playAsked by widgetPlay.collectAsStateWithLifecycle()
+            LaunchedEffect(playAsked, model.titles, model.busy) {
+                val id = playAsked
+                if (id == null || model.busy || model.titles.isEmpty()) return@LaunchedEffect
+                widgetPlay.value = null
+                val item = model.titles.firstOrNull { it.id == id } ?: return@LaunchedEffect
+                when {
+                    PlaybackService.activeItem.value?.id != id -> model.play(item)
+                    !PlaybackService.isPlaying.value -> PlaybackService.togglePlayPause()
                 }
             }
 
@@ -522,8 +536,14 @@ class PhoneActivity : ComponentActivity() {
         super.onNewIntent(intent)
         if (forwardIfOnExternalDisplay()) return
         setIntent(intent)
-        intent.getStringExtra("tvdash_route")?.let { pendingRoute.value = it }
+        intent.getStringExtra("tvdash_route")?.let {
+            pendingRoute.value = it
+            widgetPlay.value = titleToPlay(intent)
+        }
     }
+
+    private fun titleToPlay(intent: Intent): String? =
+        intent.getStringExtra("tvdash_title_id")?.takeIf { intent.getStringExtra("tvdash_route") == "play" }
 
     override fun onResume() {
         super.onResume()
