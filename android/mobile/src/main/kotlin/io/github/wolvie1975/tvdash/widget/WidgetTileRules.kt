@@ -26,6 +26,9 @@ internal object WidgetTileRules {
     /** Widget height (dp) from which the tall layout has room for the clock and alarm row. */
     const val CLOCK_ROW_MIN_HEIGHT_DP = 470
 
+    /** Widget height (dp) from which there's also room for a row of posters. */
+    const val POSTER_ROW_MIN_HEIGHT_DP = 600
+
     /** Minimum widget width (dp) for the alarm's time and its icon to fit side by side. */
     const val ALARM_ICON_MIN_WIDGET_WIDTH_DP = 360
 

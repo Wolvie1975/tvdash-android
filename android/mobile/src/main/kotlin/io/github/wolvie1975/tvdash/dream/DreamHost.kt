@@ -185,8 +185,7 @@ private fun readLibrary(session: PlexSession): DreamLibrary {
     val recent = runCatching { session.recentlyAdded(12u) }.getOrDefault(emptyList())
         .mapNotNull { item -> item.backdrop?.let { DreamArt(it, item.title, "New in your library") } }
         .distinctBy { it.path }
-    val since = System.currentTimeMillis() / 1000L - TileCounts.SEVEN_DAYS_SECS
-    val count = runCatching { session.recentlyAddedCount(since).toInt() }.getOrDefault(0)
+    val count = runCatching { TileCounts.newReleases(session).count.toInt() }.getOrDefault(0)
     return DreamLibrary(resume, recent, count)
 }
 

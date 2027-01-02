@@ -1,5 +1,7 @@
 package io.github.wolvie1975.tvdash.data
 
+import io.github.wolvie1975.tvdash.bridge.NewReleases
+import io.github.wolvie1975.tvdash.bridge.PlexSession
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -16,7 +18,11 @@ internal object TileCounts {
     const val LIBRARY_REFRESH_INTERVAL_MS = 15L * 60L * 1000L
     const val SPORTS_LIVE_REFRESH_MS = 60L * 1000L
     const val SPORTS_IDLE_REFRESH_MS = 10L * 60L * 1000L
-    const val SEVEN_DAYS_SECS = 7L * 24L * 60L * 60L
+    private const val NEW_RELEASE_DAYS = 7L
+
+    /** Where the count of new releases is kept. The old count, by date added, was under another name. */
+    const val LIBRARY_COUNT_KEY = "library_released_count"
+    const val LIBRARY_COUNT_AT_KEY = "library_released_count_at_ms"
 
     private val isoFmt = DateTimeFormatter.ISO_LOCAL_DATE
 
@@ -27,6 +33,10 @@ internal object TileCounts {
     }
 
     fun todayIso(date: LocalDate = LocalDate.now()): String = date.format(isoFmt)
+
+    /** What's new in the library by release date, not by when the file was added (spec 11.1). */
+    fun newReleases(session: PlexSession, today: LocalDate = LocalDate.now()): NewReleases =
+        session.newReleases(since = todayIso(today.minusDays(NEW_RELEASE_DAYS)), until = todayIso(today))
 
     /**
      * Resolves Start screen's Sports tile count and subtitle (spec 11.1 & 11.2).

@@ -77,7 +77,7 @@ private sealed interface PhoneRoute {
 @UnstableApi
 class PhoneActivity : ComponentActivity() {
     private lateinit var model: PhoneModel
-    private val pendingRoute = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    private val pendingRoute = kotlinx.coroutines.flow.MutableStateFlow<PhoneRoute?>(null)
     private var hasLocalAccess by mutableStateOf(false)
     private var serviceStarted = false
     private var isInPip by mutableStateOf(false)
@@ -136,12 +136,7 @@ class PhoneActivity : ComponentActivity() {
             val playing by PlaybackService.isPlaying.collectAsStateWithLifecycle()
             val stack = remember {
                 val list = mutableStateListOf<PhoneRoute>(PhoneRoute.Start)
-                when (intent?.getStringExtra("tvdash_route")) {
-                    "info" -> list.add(PhoneRoute.Info)
-                    "sports" -> list.add(PhoneRoute.Sports)
-                    "library" -> list.add(PhoneRoute.Library)
-                    "apps" -> list.add(PhoneRoute.Apps)
-                }
+                widgetRoute(intent)?.takeIf { it != PhoneRoute.Start }?.let(list::add)
                 list
             }
             val newWidgetRoute by pendingRoute.collectAsStateWithLifecycle()
@@ -149,12 +144,7 @@ class PhoneActivity : ComponentActivity() {
                 val r = newWidgetRoute ?: return@LaunchedEffect
                 stack.clear()
                 stack.add(PhoneRoute.Start)
-                when (r) {
-                    "info" -> stack.add(PhoneRoute.Info)
-                    "sports" -> stack.add(PhoneRoute.Sports)
-                    "library" -> stack.add(PhoneRoute.Library)
-                    "apps" -> stack.add(PhoneRoute.Apps)
-                }
+                if (r != PhoneRoute.Start) stack.add(r)
                 pendingRoute.value = null
             }
             val currentRoute = stack.lastOrNull() ?: PhoneRoute.Start
@@ -268,16 +258,26 @@ class PhoneActivity : ComponentActivity() {
                         val mins = ((dur.toLong() - top.resumeMs.toLong()).coerceAtLeast(0L) / 60_000L)
                         if (mins >= 60) "${mins / 60} h ${mins % 60} m left" else "$mins min left"
                     } ?: top.subtitle.orEmpty()
+                    val more = model.titles.drop(1).take(io.github.wolvie1975.tvdash.widget.WidgetPosters.COUNT).map {
+                        io.github.wolvie1975.tvdash.widget.WidgetTitle.from(it, model.resumePosition(it))
+                    }
                     io.github.wolvie1975.tvdash.widget.TvdashWidgetStore.save(
                         this@PhoneActivity,
                         baseSnap.copy(
                             signedIn = true,
                             upNextTitle = top.title,
-                            upNextMeta = left
+                            upNextMeta = left,
+                            moreTitles = more
                         )
                     )
                     val session = model.plexSession
                     if (session != null) {
+                        val newPosters = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            io.github.wolvie1975.tvdash.widget.WidgetPosters.sync(this@PhoneActivity, session, more)
+                        }
+                        if (newPosters) {
+                            io.github.wolvie1975.tvdash.widget.TvdashWidgetProvider.refreshAll(this@PhoneActivity)
+                        }
                         val artPath = top.backdrop ?: top.poster
                         if (!artPath.isNullOrBlank()) {
                             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -522,7 +522,27 @@ class PhoneActivity : ComponentActivity() {
         super.onNewIntent(intent)
         if (forwardIfOnExternalDisplay()) return
         setIntent(intent)
-        intent.getStringExtra("tvdash_route")?.let { pendingRoute.value = it }
+        widgetRoute(intent)?.let { pendingRoute.value = it }
+    }
+
+    /** The page a tap on the widget asks for, or null when the intent isn't from the widget. */
+    private fun widgetRoute(intent: Intent?): PhoneRoute? = when (intent?.getStringExtra("tvdash_route")) {
+        null -> null
+        "info" -> PhoneRoute.Info
+        "sports" -> PhoneRoute.Sports
+        "library" -> PhoneRoute.Library
+        "apps" -> PhoneRoute.Apps
+        "title" -> {
+            val id = intent.getStringExtra("tvdash_title_id").orEmpty()
+            val name = intent.getStringExtra("tvdash_title_name").orEmpty()
+            when {
+                id.isEmpty() -> PhoneRoute.Start
+                intent.getStringExtra("tvdash_title_kind") == "show" ->
+                    PhoneRoute.Show(id, name, intent.getStringExtra("tvdash_title_poster"), null)
+                else -> PhoneRoute.Movie(id, name)
+            }
+        }
+        else -> PhoneRoute.Start
     }
 
     override fun onResume() {

@@ -953,16 +953,16 @@ The count is a big number in the tile's **top right corner**: 44 sp, light, whit
 | **sports** | Games are live | How many | `live now` |
 | | None live, but games today | How many today | `games today` |
 | | No games, no scores account, or nothing fresh (11.2) | None | `scores · watch`, as today |
-| **library** | Something was added in the last 7 days | How many | `new this week` |
+| **library** | Something came out in the last 7 days | How many | `new this week` |
 | | Nothing new, or not known yet | None | The server's name, as today |
 
 - One game is `1` / `game today`. Over 99 is `99+`.
 - **Never show 0.** With nothing to count, the tile looks as it does today.
 - For TalkBack the tile is one sentence: "Sports, 2 live now".
 - **Live** is the rule already in `PhoneActivity.kt`: `status == "live" || groupIsLive`. Put it in one place for Start, the scoreboard and the widget.
-- **New** is movies added in the last 7 days, plus shows with at least one episode added in the last 7 days. **A show counts once**, even for a whole season. Count all movie and show libraries; leave out music and photos.
-  - Movies: `type=1`, `addedAt>=`, and the response's total size. Don't fetch the items.
-  - Shows: `type=4`, `addedAt>=`, and the number of different `grandparentRatingKey`s. Read every page of the answer.
+- **New** goes by the title's **own release date**, not by when its file was added (Jason, 2027-01-02: converting old files had filled the count with old titles). It's movies released in the last 7 days, plus shows with at least one episode that aired in the last 7 days. **A show counts once**, even for a whole season. Count all movie and show libraries; leave out music and photos.
+  - Movies are `type=1`, episodes `type=4`, sorted by `originallyAvailableAt:desc`. Read pages until the first title older than 7 days. Titles without a date, or with one in the future, don't count.
+  - The picture on Start's library tile is the poster of the latest release, by the same date.
   - Watched or not makes no difference. Nothing marks them as seen; they leave the count after 7 days.
 
 ### 11.2 Keeping Start's counts fresh
@@ -1015,7 +1015,7 @@ Eleven flat, solid white shapes on a 48 × 48 grid. **Copy [`icons/drawable/`](i
 |---|---|---|
 | <img src="screens/phone-03-widget-wide.png" width="220"> | <img src="screens/phone-04-widget-tall.png" width="220"> | <img src="screens/phone-06-widget-tiles.png" width="220"> |
 
-**Only the row of three changes.** The resume picture, the app logos, **all apps**, the colors, the row heights and the taps stay as built.
+**Only the row of three changes.** (The tall widget changed again on 2027-01-02: see the poster row below.) The resume picture, the app logos, the colors, the row heights and the taps stay as built.
 
 Each tile has a number at the top left and a label at the bottom left, one line each:
 
@@ -1055,6 +1055,15 @@ Tall widget only, as its **top row**, above the resume picture, when the widget 
 - `AlarmManager.getNextAlarmClock()` gives the next alarm of **any** app, with no name. So the Leaf alarm (9.6 of the Android build spec) shows here too when it's next.
 - `NEXT_ALARM_CLOCK_CHANGED`, `TIME_SET` and `TIMEZONE_CHANGED` redraw the widget, with tvdash closed too.
 - Under 360 dp wide, the icon goes and the label says `Fri AM alarm`.
+
+#### Keep watching row, and no "all apps" (chosen by Jason, 2027-01-02)
+
+The tall widget has no **all apps** row any more, at any height. From **600 dp high**, a row of three posters comes between the resume picture and the row of three.
+
+- They're the three Continue Watching titles after the one in the resume picture, with a 4 dp progress line at the bottom, as on Start. Without a poster, the tile is `#333333` with the title.
+- A tap opens that title's page in tvdash.
+- The row is two parts high, so posters are close to 2:3 at the full height of the home screen. With one or two titles the other places stay empty; with none the row goes.
+- They change when the resume picture does: while tvdash is open. The posters are saved on the phone.
 
 ### 11.6 The widget's own refresh
 

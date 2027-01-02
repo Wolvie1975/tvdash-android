@@ -91,7 +91,7 @@ class WidgetRefreshJobService : JobService() {
                 if (plexToken.isNullOrBlank() || clientId.isNullOrBlank()) null
                 else runCatching {
                     val session = connectPlex(clientId, plexToken)
-                    session.recentlyAddedCount(nowEpochSecs - TileCounts.SEVEN_DAYS_SECS)
+                    TileCounts.newReleases(session).count
                 }.getOrNull()
             }
             weatherResult = wJob.await()
@@ -152,8 +152,8 @@ class WidgetRefreshJobService : JobService() {
             )
             // Keep Start's cached library count in sync too.
             ctx.getSharedPreferences("tvdash_tile_cache", MODE_PRIVATE).edit()
-                .putInt("library_new_count", value)
-                .putLong("library_new_count_at_ms", nowMs)
+                .putInt(TileCounts.LIBRARY_COUNT_KEY, value)
+                .putLong(TileCounts.LIBRARY_COUNT_AT_KEY, nowMs)
                 .apply()
         }
 
