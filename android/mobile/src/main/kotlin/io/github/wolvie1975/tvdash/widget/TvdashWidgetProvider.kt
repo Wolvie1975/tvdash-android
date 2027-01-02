@@ -11,7 +11,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.provider.AlarmClock
 import android.provider.Settings
@@ -24,6 +23,7 @@ import android.view.View
 import android.widget.RemoteViews
 import androidx.compose.ui.graphics.toArgb
 import io.github.wolvie1975.tvdash.R
+import io.github.wolvie1975.tvdash.data.StreamingApp
 import io.github.wolvie1975.tvdash.data.StreamingApps
 import io.github.wolvie1975.tvdash.data.TileCounts
 import io.github.wolvie1975.tvdash.data.WeatherIcons
@@ -37,6 +37,9 @@ internal data class WidgetSnapshot(
     val signedIn: Boolean = false,
     val upNextTitle: String = "",
     val upNextMeta: String = "",
+    val upNextId: String = "",
+    /** How much has been watched, 0 to 100. */
+    val upNextProgress: Int = 0,
     // Info tile: Leaf
     val leafCharging: Boolean = false,
     val leafPct: Int? = null,
@@ -65,6 +68,8 @@ internal object TvdashWidgetStore {
             .putBoolean("signed_in", snap.signedIn)
             .putString("up_next_title", snap.upNextTitle)
             .putString("up_next_meta", snap.upNextMeta)
+            .putString("up_next_id", snap.upNextId)
+            .putInt("up_next_progress", snap.upNextProgress)
             .putBoolean("leaf_charging", snap.leafCharging)
             .putLong("leaf_fetched_at_ms", snap.leafFetchedAtMs)
             .putString("weather_label", snap.weatherLabel)
@@ -94,6 +99,8 @@ internal object TvdashWidgetStore {
             signedIn = p.getBoolean("signed_in", false),
             upNextTitle = p.getString("up_next_title", "") ?: "",
             upNextMeta = p.getString("up_next_meta", "") ?: "",
+            upNextId = p.getString("up_next_id", "") ?: "",
+            upNextProgress = p.getInt("up_next_progress", 0),
             leafCharging = p.getBoolean("leaf_charging", false),
             leafPct = if (p.contains("leaf_pct")) p.getInt("leaf_pct", 0) else null,
             leafFetchedAtMs = p.getLong("leaf_fetched_at_ms", 0L),
@@ -111,7 +118,11 @@ internal object TvdashWidgetStore {
     }
 }
 
-class TvdashWidgetProvider : AppWidgetProvider() {
+/** The tiles widget, and what every tvdash widget shares. The other looks are in [WidgetStyle]. */
+open class TvdashWidgetProvider : AppWidgetProvider() {
+    /** Null for the tiles. */
+    internal open val style: WidgetStyle? = null
+
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             // Android sends these even when tvdash is closed. TIME_SET covers 12/24-hour changes too.
@@ -131,12 +142,16 @@ class TvdashWidgetProvider : AppWidgetProvider() {
         ensureRefreshJobScheduled(context)
         // Posters an earlier version of the widget saved.
         File(context.filesDir, "widget_posters").deleteRecursively()
-        ids.forEach { updateOne(context, manager, it) }
+        ids.forEach { updateOne(context, manager, it, style) }
     }
 
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
-        cancelRefreshJob(context)
+        // Another look may still be on the home screen.
+        val manager = AppWidgetManager.getInstance(context)
+        if (PROVIDERS.keys.all { manager.getAppWidgetIds(ComponentName(context, it)).isEmpty() }) {
+            cancelRefreshJob(context)
+        }
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -145,10 +160,18 @@ class TvdashWidgetProvider : AppWidgetProvider() {
         id: Int,
         newOptions: Bundle
     ) {
-        updateOne(context, manager, id)
+        updateOne(context, manager, id, style)
     }
 
     companion object {
+        /** Every widget in Android's picker. The tiles keep this class, so ones already in use stay. */
+        private val PROVIDERS: Map<Class<out TvdashWidgetProvider>, WidgetStyle?> = mapOf(
+            TvdashWidgetProvider::class.java to null,
+            FloatingWidgetProvider::class.java to WidgetStyle.FLOATING,
+            MaterialWidgetProvider::class.java to WidgetStyle.MATERIAL,
+            GlassWidgetProvider::class.java to WidgetStyle.GLASS
+        )
+
         const val REFRESH_JOB_ID = 41001
         private const val REFRESH_PERIOD_MS = 30L * 60L * 1000L
         // Start's colors for these tiles, and a darker one when nothing is waiting.
@@ -182,14 +205,16 @@ class TvdashWidgetProvider : AppWidgetProvider() {
 
         fun refreshAll(context: Context) {
             val mgr = AppWidgetManager.getInstance(context)
-            val cn = ComponentName(context, TvdashWidgetProvider::class.java)
-            mgr.getAppWidgetIds(cn).forEach { updateOne(context, mgr, it) }
+            PROVIDERS.forEach { (provider, style) ->
+                mgr.getAppWidgetIds(ComponentName(context, provider)).forEach { updateOne(context, mgr, it, style) }
+            }
         }
 
-        private fun openIntent(context: Context, reqCode: Int, route: String): PendingIntent {
+        internal fun openIntent(context: Context, reqCode: Int, route: String, titleId: String? = null): PendingIntent {
             val intent = Intent(context, PhoneActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 putExtra("tvdash_route", route)
+                if (titleId != null) putExtra("tvdash_title_id", titleId)
             }
             return PendingIntent.getActivity(
                 context, reqCode, intent,
@@ -197,12 +222,17 @@ class TvdashWidgetProvider : AppWidgetProvider() {
             )
         }
 
-        private fun updateOne(context: Context, manager: AppWidgetManager, widgetId: Int) {
+        private fun updateOne(context: Context, manager: AppWidgetManager, widgetId: Int, style: WidgetStyle?) {
             val options = manager.getAppWidgetOptions(widgetId)
+            if (style != null) {
+                val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+                manager.updateAppWidget(widgetId, StyledWidget(context, style, width).build())
+                return
+            }
             val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 280)
             val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 160)
             val tall = minHeight >= 250
-            val background = loadBackground(context, tall)
+            val background = WidgetArt.wide(context, if (tall) 0.6f else 0.42f)
 
             val views = if (tall) {
                 // The launcher picks the biggest one that fits, so the extra rows need the real height.
@@ -220,15 +250,6 @@ class TvdashWidgetProvider : AppWidgetProvider() {
                 buildViews(context, minWidth, false, background)
             }
             manager.updateAppWidget(widgetId, views)
-        }
-
-        private fun loadBackground(context: Context, tall: Boolean): Bitmap? {
-            val bgFile = File(context.filesDir, "widget_bg.jpg")
-            if (!bgFile.isFile) return null
-            val bmp = runCatching { BitmapFactory.decodeFile(bgFile.absolutePath) }.getOrNull() ?: return null
-            val targetRatio = if (tall) 0.56f else 0.42f
-            val cropH = (bmp.width * targetRatio).toInt().coerceIn(1, bmp.height)
-            return if (cropH < bmp.height) Bitmap.createBitmap(bmp, 0, 0, bmp.width, cropH) else bmp
         }
 
         private fun buildViews(
@@ -296,19 +317,7 @@ class TvdashWidgetProvider : AppWidgetProvider() {
                         views.setViewVisibility(tileId, View.VISIBLE)
                         views.setInt(tileId, "setBackgroundColor", app.bgColor.toArgb())
                         views.setImageViewResource(imgId, logo)
-                        val launchIntent = context.packageManager.getLaunchIntentForPackage(app.packageName)
-                        if (launchIntent != null) {
-                            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            views.setOnClickPendingIntent(
-                                tileId,
-                                PendingIntent.getActivity(
-                                    context, 20 + i, launchIntent,
-                                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                                )
-                            )
-                        } else {
-                            views.setOnClickPendingIntent(tileId, openIntent(context, 10 + i, "apps"))
-                        }
+                        views.setOnClickPendingIntent(tileId, appTap(context, app, i))
                     } else {
                         views.setViewVisibility(tileId, View.GONE)
                     }
@@ -316,6 +325,16 @@ class TvdashWidgetProvider : AppWidgetProvider() {
             }
 
             return views
+        }
+
+        /** Opens a streaming app, or tvdash's Apps page when it isn't installed. */
+        internal fun appTap(context: Context, app: StreamingApp, slot: Int): PendingIntent {
+            val launch = context.packageManager.getLaunchIntentForPackage(app.packageName)
+                ?: return openIntent(context, 10 + slot, "apps")
+            return PendingIntent.getActivity(
+                context, 20 + slot, launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
         }
 
         private fun bindClockRow(context: Context, views: RemoteViews, minWidth: Int, nowMs: Long) {
@@ -336,14 +355,24 @@ class TvdashWidgetProvider : AppWidgetProvider() {
             views.setTextViewTextSize(R.id.widget_alarm_number, TypedValue.COMPLEX_UNIT_SP, numberSp)
             views.setViewVisibility(R.id.widget_alarm_icon, if (showIcon) View.VISIBLE else View.GONE)
 
+            bindAlarmTaps(context, views, R.id.widget_clock_tile, R.id.widget_alarm_tile, next)
+        }
+
+        internal fun bindAlarmTaps(
+            context: Context,
+            views: RemoteViews,
+            clockId: Int,
+            alarmId: Int,
+            next: AlarmManager.AlarmClockInfo?
+        ) {
             val showAlarms = PendingIntent.getActivity(
                 context, 6,
                 Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            views.setOnClickPendingIntent(R.id.widget_clock_tile, showAlarms)
+            views.setOnClickPendingIntent(clockId, showAlarms)
             // The app that set the alarm says what to open for it.
-            views.setOnClickPendingIntent(R.id.widget_alarm_tile, next?.showIntent ?: showAlarms)
+            views.setOnClickPendingIntent(alarmId, next?.showIntent ?: showAlarms)
         }
 
         /** Texts and missed calls, as on Start. Read live from [NoticeWatcher] and never saved. */
@@ -353,8 +382,7 @@ class TvdashWidgetProvider : AppWidgetProvider() {
             views.setViewLayoutHeight(
                 R.id.widget_resume, WidgetTileRules.RESUME_EXTRA_HEIGHT_DP, TypedValue.COMPLEX_UNIT_DIP
             )
-            val allowed = context.getSystemService(NotificationManager::class.java)
-                ?.isNotificationListenerAccessGranted(ComponentName(context, NoticeWatcher::class.java)) == true
+            val allowed = noticesAllowed(context)
             val notices = NoticeWatcher.counts.value
             val texts = WidgetTileRules.resolveTexts(notices, allowed)
             val calls = WidgetTileRules.resolveCalls(notices, allowed)
@@ -372,6 +400,14 @@ class TvdashWidgetProvider : AppWidgetProvider() {
                 if (calls.number != null) CALLS_COLOR else QUIET_COLOR
             )
 
+            bindNoticeTaps(context, views, R.id.widget_texts_tile, R.id.widget_calls_tile, allowed)
+        }
+
+        internal fun noticesAllowed(context: Context): Boolean =
+            context.getSystemService(NotificationManager::class.java)
+                ?.isNotificationListenerAccessGranted(ComponentName(context, NoticeWatcher::class.java)) == true
+
+        internal fun bindNoticeTaps(context: Context, views: RemoteViews, textsId: Int, callsId: Int, allowed: Boolean) {
             val settings = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
             val packages = context.packageManager
             val messagesApp = Telephony.Sms.getDefaultSmsPackage(context)
@@ -380,11 +416,11 @@ class TvdashWidgetProvider : AppWidgetProvider() {
             val phoneApp = context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage
                 ?.let(packages::getLaunchIntentForPackage)
                 ?: Intent(Intent.ACTION_DIAL)
-            bindNoticeTap(context, views, R.id.widget_texts_tile, 30, if (allowed) messagesApp else settings)
-            bindNoticeTap(context, views, R.id.widget_calls_tile, 31, if (allowed) phoneApp else settings)
+            bindNoticeTap(context, views, textsId, 30, if (allowed) messagesApp else settings)
+            bindNoticeTap(context, views, callsId, 31, if (allowed) phoneApp else settings)
         }
 
-        private fun bindDetail(views: RemoteViews, id: Int, detail: String?) {
+        internal fun bindDetail(views: RemoteViews, id: Int, detail: String?) {
             views.setViewVisibility(id, if (detail == null) View.GONE else View.VISIBLE)
             views.setTextViewText(id, detail.orEmpty())
         }
@@ -401,7 +437,7 @@ class TvdashWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(tileId, tap)
         }
 
-        private fun bindTile(views: RemoteViews, numberId: Int, labelId: Int, tile: WidgetTileContent) {
+        internal fun bindTile(views: RemoteViews, numberId: Int, labelId: Int, tile: WidgetTileContent) {
             if (!tile.number.isNullOrBlank()) {
                 views.setViewVisibility(numberId, View.VISIBLE)
                 views.setTextViewText(numberId, tile.number)

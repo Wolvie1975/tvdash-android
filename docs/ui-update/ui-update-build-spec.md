@@ -1072,6 +1072,32 @@ The tall widget has no **all apps** row any more, at any height. From **600 dp h
 - A tap opens the phone's Messages or Phone app.
 - The counts come straight from `NoticeWatcher`, which redraws the widget when they change, with tvdash closed too. Names and times are never saved.
 
+#### Four widgets to choose from (2027-01-02)
+
+<img src="screens/phone-widgets-four.png" width="760">
+
+Android's widget picker lists four entries under tvdash. They show the same information, and more than one can be on the home screen.
+
+| Name | Look | Provider |
+|---|---|---|
+| **Floating** | No background; white text and soft pills on the wallpaper | `FloatingWidgetProvider` |
+| **Material** | Material 3 shapes, scalloped clock, wavy progress | `MaterialWidgetProvider` |
+| **Glass** | One see-through card, the day as a list | `GlassWidgetProvider` |
+| **Tiles** | The Metro tiles above | `TvdashWidgetProvider` (class name unchanged, so placed widgets stay) |
+
+- Colors in the three new ones are the phone's own (`system_*_light` and `_dark`) and follow the dark theme. Widgets can't blur the wallpaper or bundle a font.
+- Shorter widgets hide app icons first, then the counts. Least height in dp, set in `WidgetStyle.kt`:
+
+| | Alarm | Counts | App icons |
+|---|---|---|---|
+| Floating | always | 380 | 500 |
+| Material | always | 450 | 560 |
+| Glass | 410 | 490 | 590 |
+
+- App icons are the installed apps' own launcher icons, or the logo in a circle when the app isn't installed.
+- The play button resumes the title shown.
+- The resume picture is saved by `WidgetArt`: the wide backdrop, or the poster at full size when Plex has no backdrop. It used to be a small poster stretched wide.
+
 ### 11.6 The widget's own refresh
 
 **Today the widget only redraws every 30 minutes; it doesn't fetch.** Its numbers change only while tvdash is open, so "2 live now" could stay for hours after the games end.

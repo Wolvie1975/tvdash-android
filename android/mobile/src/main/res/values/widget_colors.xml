@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android makes these from the wallpaper. The launcher switches them with its dark theme. -->
+    <color name="widget_primary">@android:color/system_primary_light</color>
+    <color name="widget_on_primary">@android:color/system_on_primary_light</color>
+    <color name="widget_primary_container">@android:color/system_primary_container_light</color>
+    <color name="widget_on_primary_container">@android:color/system_on_primary_container_light</color>
+    <color name="widget_secondary_container">@android:color/system_secondary_container_light</color>
+    <color name="widget_on_secondary_container">@android:color/system_on_secondary_container_light</color>
+    <color name="widget_tertiary_container">@android:color/system_tertiary_container_light</color>
+    <color name="widget_on_tertiary_container">@android:color/system_on_tertiary_container_light</color>
+    <color name="widget_surface">@android:color/system_surface_light</color>
+    <color name="widget_on_surface">@android:color/system_on_surface_light</color>
+    <color name="widget_surface_container">@android:color/system_surface_container_light</color>
+    <color name="widget_surface_container_high">@android:color/system_surface_container_high_light</color>
+</resources>

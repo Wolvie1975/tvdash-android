@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Names and lines in Android's widget picker. -->
+    <string name="widget_tiles_name">Tiles</string>
+    <string name="widget_tiles_description">Metro tiles on black, like tvdash\'s Start screen</string>
+    <string name="widget_floating_name">Floating</string>
+    <string name="widget_floating_description">No box: the time and weather sit on your wallpaper</string>
+    <string name="widget_material_name">Material</string>
+    <string name="widget_material_description">Material shapes, in colors from your wallpaper</string>
+    <string name="widget_glass_name">Glass</string>
+    <string name="widget_glass_description">One see-through card, read like notifications</string>
+</resources>
