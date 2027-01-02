@@ -374,9 +374,12 @@ class TvdashWidgetProvider : AppWidgetProvider() {
 
             val settings = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
             val packages = context.packageManager
-            val messagesApp = Telephony.Sms.getDefaultSmsPackage(context)?.let(packages::getLaunchIntentForPackage)
+            val messagesApp = Telephony.Sms.getDefaultSmsPackage(context)
+                ?.let(packages::getLaunchIntentForPackage)
+                ?: Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING)
             val phoneApp = context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage
                 ?.let(packages::getLaunchIntentForPackage)
+                ?: Intent(Intent.ACTION_DIAL)
             bindNoticeTap(context, views, R.id.widget_texts_tile, 30, if (allowed) messagesApp else settings)
             bindNoticeTap(context, views, R.id.widget_calls_tile, 31, if (allowed) phoneApp else settings)
         }
