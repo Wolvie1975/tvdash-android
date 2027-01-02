@@ -153,127 +153,134 @@
         </LinearLayout>
     </FrameLayout>
 
-    <!-- Two parts high, so a poster keeps its 2:3 shape on a widget as tall as the home screen. -->
     <LinearLayout
-        android:id="@+id/widget_poster_row"
+        android:id="@+id/widget_notice_row"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_marginTop="6dp"
-        android:layout_weight="2"
+        android:layout_weight="1.1"
         android:orientation="horizontal"
         android:visibility="gone">
 
         <FrameLayout
-            android:id="@+id/widget_poster_1_tile"
+            android:id="@+id/widget_texts_tile"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:background="#333333">
-
-            <TextView
-                android:id="@+id/widget_poster_1_name"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:importantForAccessibility="no"
-                android:maxLines="4"
-                android:padding="10dp"
-                android:textColor="#FFFFFF"
-                android:textSize="14sp"/>
+            android:background="#222222">
 
             <ImageView
-                android:id="@+id/widget_poster_1_img"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="top|end"
+                android:layout_marginTop="14dp"
+                android:layout_marginEnd="10dp"
                 android:importantForAccessibility="no"
-                android:scaleType="centerCrop"/>
+                android:src="@drawable/ic_texts"/>
 
-            <ProgressBar
-                android:id="@+id/widget_poster_1_progress"
-                style="@android:style/Widget.ProgressBar.Horizontal"
+            <TextView
+                android:id="@+id/widget_texts_number"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|start"
+                android:layout_marginStart="10dp"
+                android:layout_marginTop="10dp"
+                android:fontFamily="sans-serif"
+                android:maxLines="1"
+                android:textColor="#FFFFFF"
+                android:textSize="34sp"
+                android:visibility="gone"/>
+
+            <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="4dp"
+                android:layout_height="wrap_content"
                 android:layout_gravity="bottom"
-                android:importantForAccessibility="no"
-                android:maxHeight="4dp"
-                android:minHeight="4dp"
-                android:progressDrawable="@drawable/widget_progress"/>
+                android:layout_marginHorizontal="10dp"
+                android:layout_marginBottom="10dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/widget_texts_label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="texts"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp"
+                    android:textStyle="bold"/>
+
+                <TextView
+                    android:id="@+id/widget_texts_detail"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="#D9FFFFFF"
+                    android:textSize="13sp"
+                    android:visibility="gone"/>
+            </LinearLayout>
         </FrameLayout>
 
         <FrameLayout
-            android:id="@+id/widget_poster_2_tile"
+            android:id="@+id/widget_calls_tile"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginStart="6dp"
             android:layout_weight="1"
-            android:background="#333333">
-
-            <TextView
-                android:id="@+id/widget_poster_2_name"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:importantForAccessibility="no"
-                android:maxLines="4"
-                android:padding="10dp"
-                android:textColor="#FFFFFF"
-                android:textSize="14sp"/>
+            android:background="#222222">
 
             <ImageView
-                android:id="@+id/widget_poster_2_img"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="top|end"
+                android:layout_marginTop="14dp"
+                android:layout_marginEnd="10dp"
                 android:importantForAccessibility="no"
-                android:scaleType="centerCrop"/>
-
-            <ProgressBar
-                android:id="@+id/widget_poster_2_progress"
-                style="@android:style/Widget.ProgressBar.Horizontal"
-                android:layout_width="match_parent"
-                android:layout_height="4dp"
-                android:layout_gravity="bottom"
-                android:importantForAccessibility="no"
-                android:maxHeight="4dp"
-                android:minHeight="4dp"
-                android:progressDrawable="@drawable/widget_progress"/>
-        </FrameLayout>
-
-        <FrameLayout
-            android:id="@+id/widget_poster_3_tile"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginStart="6dp"
-            android:layout_weight="1"
-            android:background="#333333">
+                android:src="@drawable/ic_missed_call"/>
 
             <TextView
-                android:id="@+id/widget_poster_3_name"
+                android:id="@+id/widget_calls_number"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|start"
+                android:layout_marginStart="10dp"
+                android:layout_marginTop="10dp"
+                android:fontFamily="sans-serif"
+                android:maxLines="1"
+                android:textColor="#FFFFFF"
+                android:textSize="34sp"
+                android:visibility="gone"/>
+
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:importantForAccessibility="no"
-                android:maxLines="4"
-                android:padding="10dp"
-                android:textColor="#FFFFFF"
-                android:textSize="14sp"/>
-
-            <ImageView
-                android:id="@+id/widget_poster_3_img"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:importantForAccessibility="no"
-                android:scaleType="centerCrop"/>
-
-            <ProgressBar
-                android:id="@+id/widget_poster_3_progress"
-                style="@android:style/Widget.ProgressBar.Horizontal"
-                android:layout_width="match_parent"
-                android:layout_height="4dp"
                 android:layout_gravity="bottom"
-                android:importantForAccessibility="no"
-                android:maxHeight="4dp"
-                android:minHeight="4dp"
-                android:progressDrawable="@drawable/widget_progress"/>
+                android:layout_marginHorizontal="10dp"
+                android:layout_marginBottom="10dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/widget_calls_label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="calls"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp"
+                    android:textStyle="bold"/>
+
+                <TextView
+                    android:id="@+id/widget_calls_detail"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="#D9FFFFFF"
+                    android:textSize="13sp"
+                    android:visibility="gone"/>
+            </LinearLayout>
         </FrameLayout>
     </LinearLayout>
 
