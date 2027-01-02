@@ -138,6 +138,19 @@ internal fun UnderTvScreen(
             Modifier.fillMaxSize(),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Compute live Leaf charging state once so both left cards can display it.
+            val l = leaf
+            val isCharging = l != null && l.charging
+            val leafEstimatedPct = if (isCharging && l != null) {
+                WidgetTileRules.estimateLeafPct(
+                    startPct = l.startPct.toInt(),
+                    targetPct = l.targetPct.toInt(),
+                    totalMinutes = l.minutesLeft,
+                    stopAtEpochSecs = l.stopAtEpochSecs,
+                    nowEpochSecs = System.currentTimeMillis() / 1000L
+                )
+            } else null
+
             // Large window (~62% width: 500 of 802)
             val unreadTotal = notices.unreadTexts + notices.missedCalls
             val takeover = takeoverEvent
@@ -177,6 +190,25 @@ internal fun UnderTvScreen(
                 SmallWindow(
                     title = "Now playing",
                     accent = yellow,
+                    trailing = if (isCharging && l != null && leafEstimatedPct != null) {
+                        {
+                            Row(
+                                Modifier.clip(RoundedCornerShape(8.dp))
+                                    .background(green.copy(alpha = 0.22f))
+                                    .padding(horizontal = 10.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(green))
+                                UnderText(
+                                    "Leaf $leafEstimatedPct% · ${l.targetPct}% by ${InfoStore.formatStopTime(l.stopAtEpochSecs)}",
+                                    size = 13,
+                                    color = green,
+                                    weight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    } else null,
                     modifier = Modifier.weight(500f).fillMaxHeight().alpha(if (playing) 1f else 0.72f)
                 ) {
                     Column(
@@ -220,21 +252,6 @@ internal fun UnderTvScreen(
                 SmallWindow(
                     title = if (unreadTotal > 0) "$dateLabel · $unreadTotal unread" else dateLabel,
                     accent = blue,
-                    trailing = {
-                        Box(
-                            Modifier.clip(RoundedCornerShape(8.dp))
-                                .background(Color(0x28FFFFFF))
-                                .clickable(role = Role.Button, onClick = onShowOnTv)
-                                .padding(horizontal = 12.dp, vertical = 4.dp)
-                        ) {
-                            UnderText(
-                                "Show on TV",
-                                size = 13,
-                                color = ink,
-                                weight = FontWeight.SemiBold
-                            )
-                        }
-                    },
                     modifier = Modifier.weight(500f).fillMaxHeight()
                 ) {
                     Column(
@@ -242,13 +259,46 @@ internal fun UnderTvScreen(
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
                         UnderText(clock, size = 112, weight = FontWeight.Light, lineHeight = 112)
-                        val status = when {
-                            error != null -> error
-                            busy -> "Connecting to Plex…"
-                            server != null -> "$server · TV ${tvState.width}×${tvState.height}"
-                            else -> "Not connected to Plex"
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (isCharging && l != null && leafEstimatedPct != null) {
+                                val frac = (leafEstimatedPct.toFloat() / l.targetPct.coerceAtLeast(1u).toFloat()).coerceIn(0f, 1f)
+                                Row(
+                                    Modifier.fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(green.copy(alpha = 0.16f))
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    UnderText(
+                                        "Leaf $leafEstimatedPct%",
+                                        size = 20,
+                                        color = green,
+                                        weight = FontWeight.SemiBold
+                                    )
+                                    Box(
+                                        Modifier.weight(1f)
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .background(Color(0x33FFFFFF))
+                                    ) {
+                                        Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(green))
+                                    }
+                                    UnderText(
+                                        "${l.targetPct}% by ${InfoStore.formatStopTime(l.stopAtEpochSecs)}",
+                                        size = 15,
+                                        color = ink
+                                    )
+                                }
+                            }
+                            val status = when {
+                                error != null -> error
+                                busy -> "Connecting to Plex…"
+                                server != null -> "$server · TV ${tvState.width}×${tvState.height}"
+                                else -> "Not connected to Plex"
+                            }
+                            UnderText(status, size = 18, color = if (error != null) Color(0xFFFF9A9D) else sub, maxLines = 1)
                         }
-                        UnderText(status, size = 18, color = if (error != null) Color(0xFFFF9A9D) else sub, maxLines = 1)
                     }
                 }
             }
@@ -309,40 +359,33 @@ internal fun UnderTvScreen(
                     }
                 }
 
-                val l = leaf
-                val isCharging = l != null && l.charging
-                SmallWindow(
-                    title = if (isCharging) "Leaf" else "Tonight",
-                    accent = if (isCharging) green else teal,
-                    modifier = Modifier.weight(1f).fillMaxWidth()
+                // Lower-right tile is a full-size "Show on TV" button for easy readability & tapping.
+                Box(
+                    Modifier.weight(1f)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(blue)
+                        .clickable(role = Role.Button, onClick = onShowOnTv)
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Column(
-                        Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        if (isCharging && l != null) {
-                            val estimatedPct = WidgetTileRules.estimateLeafPct(
-                                startPct = l.startPct.toInt(),
-                                targetPct = l.targetPct.toInt(),
-                                totalMinutes = l.minutesLeft,
-                                stopAtEpochSecs = l.stopAtEpochSecs,
-                                nowEpochSecs = System.currentTimeMillis() / 1000L
-                            )
-                            UnderText("$estimatedPct%", size = 54, weight = FontWeight.Light, lineHeight = 54, color = green)
-                            UnderText("${l.targetPct}% by ${InfoStore.formatStopTime(l.stopAtEpochSecs)}", size = 14, color = sub)
-                        } else {
-                            UnderText(
-                                weather?.low?.let { "Low ${it.roundToInt()}°" } ?: "--°",
-                                size = 40,
-                                weight = FontWeight.Light,
-                                lineHeight = 44
-                            )
-                            UnderText(
-                                weather?.hourly?.firstOrNull()?.let { "${it.precipPct}% rain next hr" } ?: "weather later",
-                                size = 14,
-                                color = muted
-                            )
-                        }
+                        UnderText(
+                            "Show on TV",
+                            size = 34,
+                            color = Color(0xFF0E1422),
+                            weight = FontWeight.Bold,
+                            lineHeight = 36
+                        )
+                        UnderText(
+                            "Bring tvdash to front",
+                            size = 15,
+                            color = Color(0xCC0E1422),
+                            weight = FontWeight.Medium
+                        )
                     }
                 }
             }
@@ -373,10 +416,6 @@ internal fun UnderTvScreen(
                     }
                     OverlayBtn("Stop", Color(0x33FFFFFF), ink) {
                         PlaybackService.stopPlayback()
-                        showOverlay = false
-                    }
-                    OverlayBtn("TV", blue, Color(0xFF11151F)) {
-                        onShowOnTv()
                         showOverlay = false
                     }
                 }
