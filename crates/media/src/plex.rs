@@ -956,66 +956,68 @@ impl PlexClient {
         Ok(out)
     }
 
-    /// Counts movies added since `since_epoch` plus distinct shows with at least one episode
-    /// added since `since_epoch`, across all movie and show libraries.
-    pub async fn recently_added_count(&self, since_epoch: i64) -> Result<u32> {
-        let sections = self.sections().await?;
-        let since = since_epoch.to_string();
-        let mut total = 0u32;
-        for section in sections {
-            match section.kind.as_str() {
-                "movie" => {
-                    let q = [
-                        ("type", "1".to_owned()),
-                        ("addedAt>=", since.clone()),
-                        ("X-Plex-Container-Start", "0".to_owned()),
-                        ("X-Plex-Container-Size", "0".to_owned()),
-                    ];
-                    let (_, count) = self
-                        .metadata_page(
-                            &format!("/library/sections/{}/all", section.key),
-                            &q,
-                            "recently added movie count",
-                        )
-                        .await?;
-                    total = total.saturating_add(count.unwrap_or(0));
-                }
-                "show" => {
-                    let mut show_keys = std::collections::HashSet::new();
-                    let mut start = 0u32;
-                    let page_size = 200u32;
-                    loop {
-                        let q = [
-                            ("type", "4".to_owned()),
-                            ("addedAt>=", since.clone()),
-                            ("X-Plex-Container-Start", start.to_string()),
-                            ("X-Plex-Container-Size", page_size.to_string()),
-                        ];
-                        let (meta, total_opt) = self
-                            .metadata_page(
-                                &format!("/library/sections/{}/all", section.key),
-                                &q,
-                                "recently added episode count",
-                            )
-                            .await?;
-                        let fetched = meta.len() as u32;
-                        for m in meta {
-                            if let Some(k) = m.grandparent_rating_key {
-                                show_keys.insert(k);
-                            }
-                        }
-                        start = start.saturating_add(fetched);
-                        if fetched == 0 || fetched < page_size || total_opt.is_some_and(|t| start >= t) {
-                            break;
-                        }
+    /// Counts movies, plus distinct shows with at least one episode, whose own release date is
+    /// between `since` and `until` (`YYYY-MM-DD`, inclusive), and finds the newest of them by date.
+    /// When a file was added to the server makes no difference.
+    ///
+    /// Reads newest first and checks each date here, so it stops at the first older title.
+    pub async fn new_releases(&self, since: &str, until: &str) -> Result<NewReleases> {
+        const PAGE_SIZE: u32 = 100;
+        let mut count = 0u32;
+        let mut newest: Option<(String, Metadata)> = None;
+        for section in self.sections().await? {
+            let item_type = match section.kind.as_str() {
+                "movie" => "1",
+                "show" => "4",
+                _ => continue,
+            };
+            let mut titles = std::collections::HashSet::new();
+            let mut start = 0u32;
+            'pages: loop {
+                let q = [
+                    ("type", item_type.to_owned()),
+                    ("sort", "originallyAvailableAt:desc".to_owned()),
+                    ("X-Plex-Container-Start", start.to_string()),
+                    ("X-Plex-Container-Size", PAGE_SIZE.to_string()),
+                ];
+                let (meta, total) = self
+                    .metadata_page(&format!("/library/sections/{}/all", section.key), &q, "new releases")
+                    .await?;
+                let fetched = meta.len() as u32;
+                for m in meta {
+                    // Titles without a date sort last.
+                    let Some(date) = m.originally_available_at.clone().filter(|d| !d.is_empty()) else { break 'pages };
+                    if date.as_str() > until {
+                        continue;
                     }
-                    total = total.saturating_add(show_keys.len() as u32);
+                    let in_window = date.as_str() >= since;
+                    if in_window {
+                        titles.insert(m.grandparent_rating_key.clone().unwrap_or_else(|| m.rating_key.clone()));
+                    }
+                    if newest.as_ref().is_none_or(|(d, _)| date > *d) {
+                        newest = Some((date, m));
+                    }
+                    if !in_window {
+                        break 'pages;
+                    }
                 }
-                _ => {}
+                start = start.saturating_add(fetched);
+                if fetched < PAGE_SIZE || total.is_some_and(|t| start >= t) {
+                    break;
+                }
             }
+            count = count.saturating_add(titles.len() as u32);
         }
-        Ok(total)
+        Ok(NewReleases { count, newest: newest.and_then(|(_, m)| m.into_media_item()) })
     }
+}
+
+/// See [`PlexClient::new_releases`].
+#[derive(Debug, Clone)]
+pub struct NewReleases {
+    pub count: u32,
+    /// The latest release in the library, even when it's older than the window.
+    pub newest: Option<MediaItem>,
 }
 
 pub struct PlexAdmin {
@@ -2771,7 +2773,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn recently_added_count_dedupes_seasons_and_skips_music() {
+    async fn new_releases_counts_by_release_date_and_each_show_once() {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -2786,21 +2788,32 @@ mod tests {
                 let n = sock.read(&mut buf).await.unwrap();
                 let req = String::from_utf8_lossy(&buf[..n]);
                 let first_line = req.lines().next().unwrap_or_default();
-                let body = if first_line.contains("/library/sections/1/all") && first_line.contains("addedAt") {
+                let releases = first_line.contains("originallyAvailableAt");
+                let body = if first_line.contains("/library/sections/1/all") && releases {
                     assert!(first_line.contains("type=1"));
-                    assert!(first_line.contains("X-Plex-Container-Size=0"));
-                    json!({ "MediaContainer": { "totalSize": 3, "Metadata": [] } })
-                } else if first_line.contains("/library/sections/2/all") && first_line.contains("addedAt") {
+                    json!({
+                        "MediaContainer": {
+                            "totalSize": 400,
+                            "Metadata": [
+                                { "ratingKey": "m0", "type": "movie", "title": "Wrong date", "originallyAvailableAt": "2099-01-01" },
+                                { "ratingKey": "m1", "type": "movie", "title": "New", "originallyAvailableAt": "2026-12-30" },
+                                { "ratingKey": "m2", "type": "movie", "title": "First day", "originallyAvailableAt": "2026-12-26" },
+                                // Converted last night, but an old movie.
+                                { "ratingKey": "m3", "type": "movie", "title": "Old", "originallyAvailableAt": "1995-05-24", "addedAt": 1798800000 },
+                                { "ratingKey": "m4", "type": "movie", "title": "No date" }
+                            ]
+                        }
+                    })
+                } else if first_line.contains("/library/sections/2/all") && releases {
                     assert!(first_line.contains("type=4"));
                     json!({
                         "MediaContainer": {
-                            "totalSize": 5,
+                            "totalSize": 4,
                             "Metadata": [
-                                { "ratingKey": "e1", "type": "episode", "title": "Ep 1", "grandparentRatingKey": "s1" },
-                                { "ratingKey": "e2", "type": "episode", "title": "Ep 2", "grandparentRatingKey": "s1" },
-                                { "ratingKey": "e3", "type": "episode", "title": "Ep 3", "grandparentRatingKey": "s1" },
-                                { "ratingKey": "e4", "type": "episode", "title": "Ep 4", "grandparentRatingKey": "s2" },
-                                { "ratingKey": "e5", "type": "episode", "title": "Ep 5", "grandparentRatingKey": "s2" }
+                                { "ratingKey": "e1", "type": "episode", "title": "Ep 1", "grandparentRatingKey": "s1", "originallyAvailableAt": "2027-01-01" },
+                                { "ratingKey": "e2", "type": "episode", "title": "Ep 2", "grandparentRatingKey": "s1", "originallyAvailableAt": "2026-12-31" },
+                                { "ratingKey": "e3", "type": "episode", "title": "Ep 3", "grandparentRatingKey": "s2", "originallyAvailableAt": "2026-12-28" },
+                                { "ratingKey": "e4", "type": "episode", "title": "Ep 4", "grandparentRatingKey": "s3", "originallyAvailableAt": "2026-12-01" }
                             ]
                         }
                     })
@@ -2830,8 +2843,10 @@ mod tests {
         });
 
         let client = PlexClient::new(&format!("http://{addr}"), "tok".into(), "cid".into()).unwrap();
-        // 3 movies + 2 distinct shows (even though 5 episodes were returned across 2 seasons) = 5.
-        assert_eq!(client.recently_added_count(1_700_000_000).await.unwrap(), 5);
+        // 2 movies + 2 distinct shows. The old, undated and wrongly dated titles don't count.
+        let releases = client.new_releases("2026-12-26", "2027-01-02").await.unwrap();
+        assert_eq!(releases.count, 4);
+        assert_eq!(releases.newest.unwrap().id, "e1");
         server.abort();
     }
 }

@@ -32,6 +32,8 @@ internal data class WidgetSnapshot(
     val signedIn: Boolean = false,
     val upNextTitle: String = "",
     val upNextMeta: String = "",
+    /** The titles after the up next one, for the row of posters. */
+    val moreTitles: List<WidgetTitle> = emptyList(),
     // Info tile: Leaf
     val leafCharging: Boolean = false,
     val leafPct: Int? = null,
@@ -60,6 +62,7 @@ internal object TvdashWidgetStore {
             .putBoolean("signed_in", snap.signedIn)
             .putString("up_next_title", snap.upNextTitle)
             .putString("up_next_meta", snap.upNextMeta)
+            .putString("more_titles", WidgetTitle.toJson(snap.moreTitles))
             .putBoolean("leaf_charging", snap.leafCharging)
             .putLong("leaf_fetched_at_ms", snap.leafFetchedAtMs)
             .putString("weather_label", snap.weatherLabel)
@@ -69,11 +72,13 @@ internal object TvdashWidgetStore {
             .putInt("today_games_count", snap.todayGamesCount)
             .putString("games_day_iso", snap.gamesDayIso)
             .putLong("games_fetched_at_ms", snap.gamesFetchedAtMs)
-            .putInt("library_new_count", snap.libraryNewCount)
-            .putLong("library_fetched_at_ms", snap.libraryFetchedAtMs)
+            .putInt(TileCounts.LIBRARY_COUNT_KEY, snap.libraryNewCount)
+            .putLong(TileCounts.LIBRARY_COUNT_AT_KEY, snap.libraryFetchedAtMs)
             // Drop legacy fields when saving the new schema.
             .remove("info_line")
             .remove("games_line")
+            .remove("library_new_count")
+            .remove("library_fetched_at_ms")
         if (snap.leafPct != null) edit.putInt("leaf_pct", snap.leafPct) else edit.remove("leaf_pct")
         if (snap.weatherTemp != null) edit.putInt("weather_temp", snap.weatherTemp) else edit.remove("weather_temp")
         edit.apply()
@@ -86,6 +91,7 @@ internal object TvdashWidgetStore {
             signedIn = p.getBoolean("signed_in", false),
             upNextTitle = p.getString("up_next_title", "") ?: "",
             upNextMeta = p.getString("up_next_meta", "") ?: "",
+            moreTitles = WidgetTitle.fromJson(p.getString("more_titles", null)),
             leafCharging = p.getBoolean("leaf_charging", false),
             leafPct = if (p.contains("leaf_pct")) p.getInt("leaf_pct", 0) else null,
             leafFetchedAtMs = p.getLong("leaf_fetched_at_ms", 0L),
@@ -97,8 +103,8 @@ internal object TvdashWidgetStore {
             todayGamesCount = p.getInt("today_games_count", 0),
             gamesDayIso = p.getString("games_day_iso", "") ?: "",
             gamesFetchedAtMs = p.getLong("games_fetched_at_ms", 0L),
-            libraryNewCount = p.getInt("library_new_count", 0),
-            libraryFetchedAtMs = p.getLong("library_fetched_at_ms", 0L)
+            libraryNewCount = p.getInt(TileCounts.LIBRARY_COUNT_KEY, 0),
+            libraryFetchedAtMs = p.getLong(TileCounts.LIBRARY_COUNT_AT_KEY, 0L)
         )
     }
 }
@@ -142,6 +148,14 @@ class TvdashWidgetProvider : AppWidgetProvider() {
         const val REFRESH_JOB_ID = 41001
         private const val REFRESH_PERIOD_MS = 30L * 60L * 1000L
 
+        private class PosterSlot(val tile: Int, val name: Int, val image: Int, val progress: Int)
+
+        private val POSTER_SLOTS = listOf(
+            PosterSlot(R.id.widget_poster_1_tile, R.id.widget_poster_1_name, R.id.widget_poster_1_img, R.id.widget_poster_1_progress),
+            PosterSlot(R.id.widget_poster_2_tile, R.id.widget_poster_2_name, R.id.widget_poster_2_img, R.id.widget_poster_2_progress),
+            PosterSlot(R.id.widget_poster_3_tile, R.id.widget_poster_3_name, R.id.widget_poster_3_img, R.id.widget_poster_3_progress)
+        )
+
         fun scheduleRefreshJob(context: Context) {
             val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
             val info = JobInfo.Builder(
@@ -172,10 +186,21 @@ class TvdashWidgetProvider : AppWidgetProvider() {
             mgr.getAppWidgetIds(cn).forEach { updateOne(context, mgr, it) }
         }
 
-        private fun openIntent(context: Context, reqCode: Int, route: String): PendingIntent {
+        private fun openIntent(
+            context: Context,
+            reqCode: Int,
+            route: String,
+            title: WidgetTitle? = null
+        ): PendingIntent {
             val intent = Intent(context, PhoneActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 putExtra("tvdash_route", route)
+                if (title != null) {
+                    putExtra("tvdash_title_id", title.id)
+                    putExtra("tvdash_title_kind", title.kind)
+                    putExtra("tvdash_title_name", title.title)
+                    putExtra("tvdash_title_poster", title.posterPath)
+                }
             }
             return PendingIntent.getActivity(
                 context, reqCode, intent,
@@ -191,17 +216,19 @@ class TvdashWidgetProvider : AppWidgetProvider() {
             val background = loadBackground(context, tall)
 
             val views = if (tall) {
-                // The launcher picks the biggest one that fits, so the clock row needs the real height.
+                // The launcher picks the biggest one that fits, so the extra rows need the real height.
                 val width = minWidth.coerceAtMost(250).toFloat()
                 RemoteViews(
                     mapOf(
-                        SizeF(width, 1f) to buildViews(context, minWidth, true, false, background),
+                        SizeF(width, 1f) to buildViews(context, minWidth, true, background),
                         SizeF(width, WidgetTileRules.CLOCK_ROW_MIN_HEIGHT_DP.toFloat()) to
-                            buildViews(context, minWidth, true, true, background)
+                            buildViews(context, minWidth, true, background, clockRow = true),
+                        SizeF(width, WidgetTileRules.POSTER_ROW_MIN_HEIGHT_DP.toFloat()) to
+                            buildViews(context, minWidth, true, background, clockRow = true, posterRow = true)
                     )
                 )
             } else {
-                buildViews(context, minWidth, false, false, background)
+                buildViews(context, minWidth, false, background)
             }
             manager.updateAppWidget(widgetId, views)
         }
@@ -219,8 +246,9 @@ class TvdashWidgetProvider : AppWidgetProvider() {
             context: Context,
             minWidth: Int,
             tall: Boolean,
-            clockRow: Boolean,
-            background: Bitmap?
+            background: Bitmap?,
+            clockRow: Boolean = false,
+            posterRow: Boolean = false
         ): RemoteViews {
             val layoutId = if (tall) R.layout.widget_tall else R.layout.widget_wide
 
@@ -244,6 +272,7 @@ class TvdashWidgetProvider : AppWidgetProvider() {
                 views.setImageViewBitmap(R.id.widget_bg_image, background)
             }
             if (clockRow) bindClockRow(context, views, minWidth, nowMs)
+            if (posterRow) bindPosterRow(context, views, snap.moreTitles)
 
             // Info tile
             bindTile(views, R.id.widget_info_number, R.id.widget_info_label, infoTile)
@@ -265,7 +294,6 @@ class TvdashWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_library, openIntent(context, 3, "library"))
 
             if (tall) {
-                views.setOnClickPendingIntent(R.id.widget_apps, openIntent(context, 4, "apps"))
                 val recent = StreamingApps.ordered(context).take(3)
                 val appSlots = listOf(
                     R.id.widget_app_1_tile to R.id.widget_app_1_img,
@@ -327,6 +355,24 @@ class TvdashWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_clock_tile, showAlarms)
             // The app that set the alarm says what to open for it.
             views.setOnClickPendingIntent(R.id.widget_alarm_tile, next?.showIntent ?: showAlarms)
+        }
+
+        private fun bindPosterRow(context: Context, views: RemoteViews, titles: List<WidgetTitle>) {
+            if (titles.isEmpty()) return
+            views.setViewVisibility(R.id.widget_poster_row, View.VISIBLE)
+            POSTER_SLOTS.forEachIndexed { i, slot ->
+                val title = titles.getOrNull(i)
+                // An empty slot keeps its width, so one or two posters don't stretch.
+                views.setViewVisibility(slot.tile, if (title == null) View.INVISIBLE else View.VISIBLE)
+                if (title == null) return@forEachIndexed
+                // The name shows through when there's no poster.
+                views.setTextViewText(slot.name, title.title)
+                views.setContentDescription(slot.tile, title.title)
+                WidgetPosters.load(context, title)?.let { views.setImageViewBitmap(slot.image, it) }
+                views.setViewVisibility(slot.progress, if (title.progressPct > 0) View.VISIBLE else View.GONE)
+                views.setProgressBar(slot.progress, 100, title.progressPct, false)
+                views.setOnClickPendingIntent(slot.tile, openIntent(context, 30 + i, "title", title))
+            }
         }
 
         private fun bindTile(views: RemoteViews, numberId: Int, labelId: Int, tile: WidgetTileContent) {

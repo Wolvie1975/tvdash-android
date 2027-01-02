@@ -84,6 +84,12 @@ pub struct LibraryItem {
 }
 
 #[derive(uniffi::Record)]
+pub struct NewReleases {
+    pub count: u32,
+    pub newest: Option<LibraryItem>,
+}
+
+#[derive(uniffi::Record)]
 pub struct LibrarySection {
     pub key: String,
     pub title: String,
@@ -500,8 +506,10 @@ impl PlexSession {
         Ok(items.into_iter().map(to_library_item).collect())
     }
 
-    pub fn recently_added_count(&self, since_epoch: i64) -> Result<u32, BridgeError> {
-        Ok(runtime()?.block_on(self.client.recently_added_count(since_epoch))?)
+    /// Counts titles by their own release date, from `since` to `until` (`YYYY-MM-DD`).
+    pub fn new_releases(&self, since: String, until: String) -> Result<NewReleases, BridgeError> {
+        let releases = runtime()?.block_on(self.client.new_releases(&since, &until))?;
+        Ok(NewReleases { count: releases.count, newest: releases.newest.map(to_library_item) })
     }
 
     pub fn sections(&self) -> Result<Vec<LibrarySection>, BridgeError> {

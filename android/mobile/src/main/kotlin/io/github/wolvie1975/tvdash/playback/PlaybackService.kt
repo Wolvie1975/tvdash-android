@@ -112,6 +112,8 @@ class PlaybackService : MediaSessionService() {
         val titles = MutableStateFlow<List<ContinueItem>>(emptyList())
         val sections = MutableStateFlow<List<LibrarySection>>(emptyList())
         val recentlyAdded = MutableStateFlow<List<LibraryItem>>(emptyList())
+        /** The library's latest title by its own release date, for Start's library tile. */
+        val newestRelease = MutableStateFlow<LibraryItem?>(null)
         var onRequestPlay: ((ContinueItem) -> Unit)? = null
         var onRequestPlayAt: ((ContinueItem, Long) -> Unit)? = null
         var onFallbackToHls: ((ContinueItem, Long) -> Unit)? = null

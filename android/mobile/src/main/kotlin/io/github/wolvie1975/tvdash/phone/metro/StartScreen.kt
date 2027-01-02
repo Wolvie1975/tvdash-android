@@ -56,7 +56,7 @@ internal fun StartScreen(
     val settings by io.github.wolvie1975.tvdash.data.AppSettings.state.collectAsStateWithLifecycle()
     val todaySports by SportsStore.today.collectAsStateWithLifecycle()
     val weather by InfoStore.weather.collectAsStateWithLifecycle()
-    val recentlyAdded by PlaybackService.recentlyAdded.collectAsStateWithLifecycle()
+    val newestRelease by PlaybackService.newestRelease.collectAsStateWithLifecycle()
     val unpluggedId by PlaybackService.unpluggedPausedItemId.collectAsStateWithLifecycle()
     var clock by remember { mutableStateOf(LocalTime.now().format(clockFmt)) }
     var date by remember { mutableStateOf(LocalDate.now().format(dateFmt)) }
@@ -136,7 +136,7 @@ internal fun StartScreen(
         notices = notices,
         sports = sportsTile.takeIf { settings.showGamesTile },
         library = libraryTile,
-        newestPoster = recentlyAdded.firstNotNullOfOrNull { it.poster },
+        newestPoster = newestRelease?.poster,
         weather = weather,
         onPlayHero = {
             if (heroPausedHere) PlaybackService.togglePlayPause() else hero?.let(onPlayContinue)

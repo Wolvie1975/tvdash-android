@@ -63,8 +63,8 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
         private set
 
     init {
-        libraryNewCount = tilePrefs.getInt("library_new_count", 0)
-        lastLibraryCountFetchMs = tilePrefs.getLong("library_new_count_at_ms", 0L)
+        libraryNewCount = tilePrefs.getInt(TileCounts.LIBRARY_COUNT_KEY, 0)
+        lastLibraryCountFetchMs = tilePrefs.getLong(TileCounts.LIBRARY_COUNT_AT_KEY, 0L)
         // Hydrate immediately from PlaybackService if a live session already exists.
         val existingSession = PlaybackService.plexSession.value
         val existingServer = PlaybackService.serverName.value
@@ -137,6 +137,7 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
         PlaybackService.titles.value = emptyList()
         PlaybackService.sections.value = emptyList()
         PlaybackService.recentlyAdded.value = emptyList()
+        PlaybackService.newestRelease.value = null
         resumeOverrides.clear()
     }
 
@@ -196,20 +197,20 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
             return
         }
         viewModelScope.launch {
-            val sinceEpoch = (now / 1000L) - TileCounts.SEVEN_DAYS_SECS
-            val (count, added) = withContext(Dispatchers.IO) {
-                val count = runCatching { connected.recentlyAddedCount(sinceEpoch) }.getOrNull()
-                count to runCatching { connected.recentlyAdded(2u) }.getOrNull()
+            val (releases, added) = withContext(Dispatchers.IO) {
+                val releases = runCatching { TileCounts.newReleases(connected) }.getOrNull()
+                releases to runCatching { connected.recentlyAdded(2u) }.getOrNull()
             }
             if (session !== connected) return@launch
             if (added != null) PlaybackService.recentlyAdded.value = added
-            if (count == null) return@launch
-            val value = count.toInt().coerceAtLeast(0)
+            if (releases == null) return@launch
+            PlaybackService.newestRelease.value = releases.newest
+            val value = releases.count.toInt().coerceAtLeast(0)
             libraryNewCount = value
             lastLibraryCountFetchMs = now
             tilePrefs.edit()
-                .putInt("library_new_count", value)
-                .putLong("library_new_count_at_ms", now)
+                .putInt(TileCounts.LIBRARY_COUNT_KEY, value)
+                .putLong(TileCounts.LIBRARY_COUNT_AT_KEY, now)
                 .apply()
         }
     }
@@ -217,14 +218,13 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
     private suspend fun loadTitles(token: String) {
         val id = getClientId()
         val now = System.currentTimeMillis()
-        val sinceEpoch = (now / 1000L) - TileCounts.SEVEN_DAYS_SECS
-        val (connected, name, rows, secs, added, newCount) = withContext(Dispatchers.IO) {
+        val (connected, name, rows, secs, added, releases) = withContext(Dispatchers.IO) {
             val connection = connectPlex(id, token)
             val cw = connection.continueWatching()
             val lib = runCatching { connection.sections() }.getOrDefault(emptyList())
             val recent = runCatching { connection.recentlyAdded(2u) }.getOrDefault(emptyList())
-            val count = runCatching { connection.recentlyAddedCount(sinceEpoch) }.getOrNull()
-            Hexa(connection, connection.serverName(), cw, lib, recent, count)
+            val released = runCatching { TileCounts.newReleases(connection) }.getOrNull()
+            Hexa(connection, connection.serverName(), cw, lib, recent, released)
         }
         session = connected
         plexSession = connected
@@ -236,13 +236,14 @@ internal class PhoneModel(application: Application) : AndroidViewModel(applicati
         PlaybackService.titles.value = rows
         PlaybackService.sections.value = secs
         PlaybackService.recentlyAdded.value = added
-        if (newCount != null) {
-            val value = newCount.toInt().coerceAtLeast(0)
+        if (releases != null) {
+            PlaybackService.newestRelease.value = releases.newest
+            val value = releases.count.toInt().coerceAtLeast(0)
             libraryNewCount = value
             lastLibraryCountFetchMs = now
             tilePrefs.edit()
-                .putInt("library_new_count", value)
-                .putLong("library_new_count_at_ms", now)
+                .putInt(TileCounts.LIBRARY_COUNT_KEY, value)
+                .putLong(TileCounts.LIBRARY_COUNT_AT_KEY, now)
                 .apply()
         }
     }
