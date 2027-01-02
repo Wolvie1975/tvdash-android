@@ -1,6 +1,7 @@
 package io.github.wolvie1975.tvdash.widget
 
 import android.app.AlarmManager
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
@@ -13,6 +14,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.provider.AlarmClock
+import android.provider.Settings
+import android.provider.Telephony
+import android.telecom.TelecomManager
 import android.text.format.DateFormat
 import android.util.SizeF
 import android.util.TypedValue
@@ -23,6 +27,7 @@ import io.github.wolvie1975.tvdash.R
 import io.github.wolvie1975.tvdash.data.StreamingApps
 import io.github.wolvie1975.tvdash.data.TileCounts
 import io.github.wolvie1975.tvdash.data.WeatherIcons
+import io.github.wolvie1975.tvdash.notices.NoticeWatcher
 import io.github.wolvie1975.tvdash.phone.PhoneActivity
 import java.io.File
 import java.time.ZoneId
@@ -32,8 +37,6 @@ internal data class WidgetSnapshot(
     val signedIn: Boolean = false,
     val upNextTitle: String = "",
     val upNextMeta: String = "",
-    /** The titles after the up next one, for the row of posters. */
-    val moreTitles: List<WidgetTitle> = emptyList(),
     // Info tile: Leaf
     val leafCharging: Boolean = false,
     val leafPct: Int? = null,
@@ -62,7 +65,6 @@ internal object TvdashWidgetStore {
             .putBoolean("signed_in", snap.signedIn)
             .putString("up_next_title", snap.upNextTitle)
             .putString("up_next_meta", snap.upNextMeta)
-            .putString("more_titles", WidgetTitle.toJson(snap.moreTitles))
             .putBoolean("leaf_charging", snap.leafCharging)
             .putLong("leaf_fetched_at_ms", snap.leafFetchedAtMs)
             .putString("weather_label", snap.weatherLabel)
@@ -79,6 +81,7 @@ internal object TvdashWidgetStore {
             .remove("games_line")
             .remove("library_new_count")
             .remove("library_fetched_at_ms")
+            .remove("more_titles")
         if (snap.leafPct != null) edit.putInt("leaf_pct", snap.leafPct) else edit.remove("leaf_pct")
         if (snap.weatherTemp != null) edit.putInt("weather_temp", snap.weatherTemp) else edit.remove("weather_temp")
         edit.apply()
@@ -91,7 +94,6 @@ internal object TvdashWidgetStore {
             signedIn = p.getBoolean("signed_in", false),
             upNextTitle = p.getString("up_next_title", "") ?: "",
             upNextMeta = p.getString("up_next_meta", "") ?: "",
-            moreTitles = WidgetTitle.fromJson(p.getString("more_titles", null)),
             leafCharging = p.getBoolean("leaf_charging", false),
             leafPct = if (p.contains("leaf_pct")) p.getInt("leaf_pct", 0) else null,
             leafFetchedAtMs = p.getLong("leaf_fetched_at_ms", 0L),
@@ -127,6 +129,8 @@ class TvdashWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         ensureRefreshJobScheduled(context)
+        // Posters an earlier version of the widget saved.
+        File(context.filesDir, "widget_posters").deleteRecursively()
         ids.forEach { updateOne(context, manager, it) }
     }
 
@@ -147,14 +151,10 @@ class TvdashWidgetProvider : AppWidgetProvider() {
     companion object {
         const val REFRESH_JOB_ID = 41001
         private const val REFRESH_PERIOD_MS = 30L * 60L * 1000L
-
-        private class PosterSlot(val tile: Int, val name: Int, val image: Int, val progress: Int)
-
-        private val POSTER_SLOTS = listOf(
-            PosterSlot(R.id.widget_poster_1_tile, R.id.widget_poster_1_name, R.id.widget_poster_1_img, R.id.widget_poster_1_progress),
-            PosterSlot(R.id.widget_poster_2_tile, R.id.widget_poster_2_name, R.id.widget_poster_2_img, R.id.widget_poster_2_progress),
-            PosterSlot(R.id.widget_poster_3_tile, R.id.widget_poster_3_name, R.id.widget_poster_3_img, R.id.widget_poster_3_progress)
-        )
+        // Start's colors for these tiles, and a darker one when nothing is waiting.
+        private const val TEXTS_COLOR = 0xFF00756B.toInt()
+        private const val CALLS_COLOR = 0xFF333333.toInt()
+        private const val QUIET_COLOR = 0xFF222222.toInt()
 
         fun scheduleRefreshJob(context: Context) {
             val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
@@ -186,21 +186,10 @@ class TvdashWidgetProvider : AppWidgetProvider() {
             mgr.getAppWidgetIds(cn).forEach { updateOne(context, mgr, it) }
         }
 
-        private fun openIntent(
-            context: Context,
-            reqCode: Int,
-            route: String,
-            title: WidgetTitle? = null
-        ): PendingIntent {
+        private fun openIntent(context: Context, reqCode: Int, route: String): PendingIntent {
             val intent = Intent(context, PhoneActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 putExtra("tvdash_route", route)
-                if (title != null) {
-                    putExtra("tvdash_title_id", title.id)
-                    putExtra("tvdash_title_kind", title.kind)
-                    putExtra("tvdash_title_name", title.title)
-                    putExtra("tvdash_title_poster", title.posterPath)
-                }
             }
             return PendingIntent.getActivity(
                 context, reqCode, intent,
@@ -223,8 +212,8 @@ class TvdashWidgetProvider : AppWidgetProvider() {
                         SizeF(width, 1f) to buildViews(context, minWidth, true, background),
                         SizeF(width, WidgetTileRules.CLOCK_ROW_MIN_HEIGHT_DP.toFloat()) to
                             buildViews(context, minWidth, true, background, clockRow = true),
-                        SizeF(width, WidgetTileRules.POSTER_ROW_MIN_HEIGHT_DP.toFloat()) to
-                            buildViews(context, minWidth, true, background, clockRow = true, posterRow = true)
+                        SizeF(width, WidgetTileRules.NOTICE_ROW_MIN_HEIGHT_DP.toFloat()) to
+                            buildViews(context, minWidth, true, background, clockRow = true, noticeRow = true)
                     )
                 )
             } else {
@@ -248,7 +237,7 @@ class TvdashWidgetProvider : AppWidgetProvider() {
             tall: Boolean,
             background: Bitmap?,
             clockRow: Boolean = false,
-            posterRow: Boolean = false
+            noticeRow: Boolean = false
         ): RemoteViews {
             val layoutId = if (tall) R.layout.widget_tall else R.layout.widget_wide
 
@@ -272,7 +261,7 @@ class TvdashWidgetProvider : AppWidgetProvider() {
                 views.setImageViewBitmap(R.id.widget_bg_image, background)
             }
             if (clockRow) bindClockRow(context, views, minWidth, nowMs)
-            if (posterRow) bindPosterRow(context, views, snap.moreTitles)
+            if (noticeRow) bindNoticeRow(context, views)
 
             // Info tile
             bindTile(views, R.id.widget_info_number, R.id.widget_info_label, infoTile)
@@ -357,22 +346,56 @@ class TvdashWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_alarm_tile, next?.showIntent ?: showAlarms)
         }
 
-        private fun bindPosterRow(context: Context, views: RemoteViews, titles: List<WidgetTitle>) {
-            if (titles.isEmpty()) return
-            views.setViewVisibility(R.id.widget_poster_row, View.VISIBLE)
-            POSTER_SLOTS.forEachIndexed { i, slot ->
-                val title = titles.getOrNull(i)
-                // An empty slot keeps its width, so one or two posters don't stretch.
-                views.setViewVisibility(slot.tile, if (title == null) View.INVISIBLE else View.VISIBLE)
-                if (title == null) return@forEachIndexed
-                // The name shows through when there's no poster.
-                views.setTextViewText(slot.name, title.title)
-                views.setContentDescription(slot.tile, title.title)
-                WidgetPosters.load(context, title)?.let { views.setImageViewBitmap(slot.image, it) }
-                views.setViewVisibility(slot.progress, if (title.progressPct > 0) View.VISIBLE else View.GONE)
-                views.setProgressBar(slot.progress, 100, title.progressPct, false)
-                views.setOnClickPendingIntent(slot.tile, openIntent(context, 30 + i, "title", title))
+        /** Texts and missed calls, as on Start. Read live from [NoticeWatcher] and never saved. */
+        private fun bindNoticeRow(context: Context, views: RemoteViews) {
+            views.setViewVisibility(R.id.widget_notice_row, View.VISIBLE)
+            // On top of its weighted share, so the resume picture gets most of a tall widget.
+            views.setViewLayoutHeight(
+                R.id.widget_resume, WidgetTileRules.RESUME_EXTRA_HEIGHT_DP, TypedValue.COMPLEX_UNIT_DIP
+            )
+            val allowed = context.getSystemService(NotificationManager::class.java)
+                ?.isNotificationListenerAccessGranted(ComponentName(context, NoticeWatcher::class.java)) == true
+            val notices = NoticeWatcher.counts.value
+            val texts = WidgetTileRules.resolveTexts(notices, allowed)
+            val calls = WidgetTileRules.resolveCalls(notices, allowed)
+
+            bindTile(views, R.id.widget_texts_number, R.id.widget_texts_label, texts)
+            bindDetail(views, R.id.widget_texts_detail, texts.detail)
+            views.setInt(
+                R.id.widget_texts_tile, "setBackgroundColor",
+                if (texts.number != null) TEXTS_COLOR else QUIET_COLOR
+            )
+            bindTile(views, R.id.widget_calls_number, R.id.widget_calls_label, calls)
+            bindDetail(views, R.id.widget_calls_detail, calls.detail)
+            views.setInt(
+                R.id.widget_calls_tile, "setBackgroundColor",
+                if (calls.number != null) CALLS_COLOR else QUIET_COLOR
+            )
+
+            val settings = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+            val packages = context.packageManager
+            val messagesApp = Telephony.Sms.getDefaultSmsPackage(context)?.let(packages::getLaunchIntentForPackage)
+            val phoneApp = context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage
+                ?.let(packages::getLaunchIntentForPackage)
+            bindNoticeTap(context, views, R.id.widget_texts_tile, 30, if (allowed) messagesApp else settings)
+            bindNoticeTap(context, views, R.id.widget_calls_tile, 31, if (allowed) phoneApp else settings)
+        }
+
+        private fun bindDetail(views: RemoteViews, id: Int, detail: String?) {
+            views.setViewVisibility(id, if (detail == null) View.GONE else View.VISIBLE)
+            views.setTextViewText(id, detail.orEmpty())
+        }
+
+        private fun bindNoticeTap(context: Context, views: RemoteViews, tileId: Int, reqCode: Int, intent: Intent?) {
+            val tap = if (intent == null) {
+                openIntent(context, reqCode, "start")
+            } else {
+                PendingIntent.getActivity(
+                    context, reqCode, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
             }
+            views.setOnClickPendingIntent(tileId, tap)
         }
 
         private fun bindTile(views: RemoteViews, numberId: Int, labelId: Int, tile: WidgetTileContent) {

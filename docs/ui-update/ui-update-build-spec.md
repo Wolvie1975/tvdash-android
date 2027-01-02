@@ -1015,7 +1015,7 @@ Eleven flat, solid white shapes on a 48 × 48 grid. **Copy [`icons/drawable/`](i
 |---|---|---|
 | <img src="screens/phone-03-widget-wide.png" width="220"> | <img src="screens/phone-04-widget-tall.png" width="220"> | <img src="screens/phone-06-widget-tiles.png" width="220"> |
 
-**Only the row of three changes.** (The tall widget changed again on 2027-01-02: see the poster row below.) The resume picture, the app logos, the colors, the row heights and the taps stay as built.
+**Only the row of three changes.** (The tall widget changed again on 2027-01-02: see the texts and calls row below.) The resume picture, the app logos, the colors, the row heights and the taps stay as built.
 
 Each tile has a number at the top left and a label at the bottom left, one line each:
 
@@ -1056,14 +1056,21 @@ Tall widget only, as its **top row**, above the resume picture, when the widget 
 - `NEXT_ALARM_CLOCK_CHANGED`, `TIME_SET` and `TIMEZONE_CHANGED` redraw the widget, with tvdash closed too.
 - Under 360 dp wide, the icon goes and the label says `Fri AM alarm`.
 
-#### Keep watching row, and no "all apps" (chosen by Jason, 2027-01-02)
+#### Texts and calls row, and no "all apps" (Jason, 2027-01-02)
 
-The tall widget has no **all apps** row any more, at any height. From **600 dp high**, a row of three posters comes between the resume picture and the row of three.
+The tall widget has no **all apps** row any more, at any height. From **600 dp high**, texts and missed calls come between the resume picture and the row of three. They took the place of a row of posters tried the same day.
 
-- They're the three Continue Watching titles after the one in the resume picture, with a 4 dp progress line at the bottom, as on Start. Without a poster, the tile is `#333333` with the title.
-- A tap opens that title's page in tvdash.
-- The row is two parts high, so posters are close to 2:3 at the full height of the home screen. With one or two titles the other places stay empty; with none the row goes.
-- They change when the resume picture does: while tvdash is open. The posters are saved on the phone.
+| Tile | When | Number | Label | Second line |
+|---|---|---|---|---|
+| **Texts** `#00756B` | Unread texts | How many | `text` / `texts` | `Sam · 9:01 AM`, or `sender hidden · 9:01 AM` |
+| **Calls** `#333333` | Missed calls | How many | `missed call` / `missed calls` | The caller and the time |
+| Either, `#222222` | None | None | `no new texts` / `no missed calls` | None |
+| | Notification access is off | None | `texts` / `calls` | `tap to turn on`, opens Android's setting |
+
+- The row is about as high as the clock row, and the resume picture gets 40 dp more than its share.
+- Unlike Start's row, this one always stays, so the widget doesn't jump.
+- A tap opens the phone's Messages or Phone app.
+- The counts come straight from `NoticeWatcher`, which redraws the widget when they change, with tvdash closed too. Names and times are never saved.
 
 ### 11.6 The widget's own refresh
 
