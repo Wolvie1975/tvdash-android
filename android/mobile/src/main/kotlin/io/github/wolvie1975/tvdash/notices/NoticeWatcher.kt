@@ -13,6 +13,7 @@ import android.service.notification.StatusBarNotification
 import android.telecom.TelecomManager
 import android.util.Log
 import android.view.Display
+import io.github.wolvie1975.tvdash.widget.TvdashWidgetProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.time.Instant
@@ -127,6 +128,7 @@ class NoticeWatcher : NotificationListenerService() {
         if (instance === this) {
             instance = null
             _counts.value = NoticeCounts(connected = false)
+            TvdashWidgetProvider.refreshAll(this)
         }
     }
 
@@ -157,6 +159,8 @@ class NoticeWatcher : NotificationListenerService() {
 
         val previous = _counts.value
         _counts.value = updated
+        // The widget shows these too, with tvdash closed.
+        if (previous != updated) TvdashWidgetProvider.refreshAll(this)
 
         if (previous.unreadTexts != updated.unreadTexts || previous.missedCalls != updated.missedCalls) {
             // Log counts only — never sender text or message bodies.

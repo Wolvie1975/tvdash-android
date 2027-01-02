@@ -2,6 +2,7 @@ package io.github.wolvie1975.tvdash.widget
 
 import io.github.wolvie1975.tvdash.data.TileCounts
 import io.github.wolvie1975.tvdash.data.WeatherIcons
+import io.github.wolvie1975.tvdash.notices.NoticeCounts
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -11,7 +12,9 @@ import java.util.Locale
 internal data class WidgetTileContent(
     val number: String?,
     val label: String,
-    val iconGlyph: String? = null
+    val iconGlyph: String? = null,
+    /** A second, lighter line under the label. */
+    val detail: String? = null
 )
 
 internal object WidgetTileRules {
@@ -26,8 +29,11 @@ internal object WidgetTileRules {
     /** Widget height (dp) from which the tall layout has room for the clock and alarm row. */
     const val CLOCK_ROW_MIN_HEIGHT_DP = 470
 
-    /** Widget height (dp) from which there's also room for a row of posters. */
-    const val POSTER_ROW_MIN_HEIGHT_DP = 600
+    /** Widget height (dp) from which there's also room for texts and missed calls. */
+    const val NOTICE_ROW_MIN_HEIGHT_DP = 600
+
+    /** How much taller the resume picture is when the widget has that row. */
+    const val RESUME_EXTRA_HEIGHT_DP = 40f
 
     /** Minimum widget width (dp) for the alarm's time and its icon to fit side by side. */
     const val ALARM_ICON_MIN_WIDGET_WIDTH_DP = 360
@@ -58,6 +64,31 @@ internal object WidgetTileRules {
             number = at.format(DateTimeFormatter.ofPattern(if (is24Hour) "H:mm" else "h:mm", locale)),
             // Without the icon, the words have to say what the time is.
             label = if (showIcon) label else "$label alarm"
+        )
+    }
+
+    /** [allowed] is Android's notification access. With it, tvdash can still be waiting to be connected. */
+    fun resolveTexts(notices: NoticeCounts, allowed: Boolean): WidgetTileContent = when {
+        !allowed -> WidgetTileContent(number = null, label = "texts", detail = "tap to turn on")
+        !notices.connected -> WidgetTileContent(number = null, label = "texts")
+        notices.unreadTexts <= 0 -> WidgetTileContent(number = null, label = "no new texts")
+        else -> WidgetTileContent(
+            number = TileCounts.formatCount(notices.unreadTexts),
+            label = if (notices.unreadTexts == 1) "text" else "texts",
+            detail = listOfNotNull(notices.latestTextSender ?: "sender hidden", notices.latestTextTime)
+                .joinToString(" · ")
+        )
+    }
+
+    fun resolveCalls(notices: NoticeCounts, allowed: Boolean): WidgetTileContent = when {
+        !allowed -> WidgetTileContent(number = null, label = "calls", detail = "tap to turn on")
+        !notices.connected -> WidgetTileContent(number = null, label = "calls")
+        notices.missedCalls <= 0 -> WidgetTileContent(number = null, label = "no missed calls")
+        else -> WidgetTileContent(
+            number = TileCounts.formatCount(notices.missedCalls),
+            label = if (notices.missedCalls == 1) "missed call" else "missed calls",
+            detail = listOfNotNull(notices.latestCaller, notices.latestCallTime).joinToString(" · ")
+                .ifBlank { null }
         )
     }
 
